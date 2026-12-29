@@ -25,7 +25,11 @@ async def enqueue(update:Update,kind:str,value:str=""):
 
 async def start(update:Update,ctx:ContextTypes.DEFAULT_TYPE):
     if authorized(update): await update.message.reply_text("SYNTRIX AI ready. Use /help.")
-    else: await update.message.reply_text("Unauthorized account.")
+    else: await update.message.reply_text("Bot is running. Ask the owner to authorize your Telegram ID.")
+
+async def myid(update:Update,ctx:ContextTypes.DEFAULT_TYPE):
+    # This only returns the caller's own numeric Telegram ID.
+    await update.message.reply_text(f"Your Telegram ID: {update.effective_user.id}")
 
 async def help_cmd(update:Update,ctx:ContextTypes.DEFAULT_TYPE):
     if not authorized(update): return await update.message.reply_text("Unauthorized account.")
@@ -72,9 +76,9 @@ async def send_file(chat_id:int,upload:UploadFile=File(...),x_agent_secret:str|N
 @app.on_event("startup")
 async def startup():
     global tg
-    if TOKEN and OWNER:
+    if TOKEN:
         tg=Application.builder().token(TOKEN).build()
-        for command,handler in [("start",start),("help",help_cmd),("find",find_cmd),("list",list_cmd),("open",open_cmd)]:
+        for command,handler in [("start",start),("myid",myid),("help",help_cmd),("find",find_cmd),("list",list_cmd),("open",open_cmd)]:
             tg.add_handler(CommandHandler(command,handler))
         await tg.initialize(); await tg.start(); await tg.updater.start_polling()
 @app.on_event("shutdown")
