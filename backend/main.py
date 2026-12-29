@@ -9,7 +9,7 @@ from typing import Any
 
 import boto3
 from botocore.config import Config
-from fastapi import FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import FastAPI, File, Header, HTTPException, Request, UploadFile
 from telegram import Bot, Update
 from telegram.ext import Application, CommandHandler, ContextTypes
 
@@ -21,6 +21,8 @@ S3_BUCKET = os.getenv("S3_BUCKET", "")
 S3_REGION = os.getenv("S3_REGION", "auto")
 S3_ACCESS_KEY_ID = os.getenv("S3_ACCESS_KEY_ID", "")
 S3_SECRET_ACCESS_KEY = os.getenv("S3_SECRET_ACCESS_KEY", "")
+PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "").rstrip("/")
+WEBHOOK_SECRET = os.getenv("TELEGRAM_WEBHOOK_SECRET", "")
 MAX_FILE_BYTES = 20 * 1024 * 1024
 ALLOWED_EXTENSIONS = {
     ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
@@ -234,6 +236,7 @@ async def health():
         "telegram_configured": bool(TOKEN and OWNER),
         "agent_configured": bool(AGENT_SECRET),
         "cloud_vault_configured": bool(S3_ENDPOINT and S3_BUCKET and S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY),
+        "telegram_webhook_configured": bool(PUBLIC_BASE_URL and WEBHOOK_SECRET),
     }
 
 
@@ -293,6 +296,8 @@ async def start_telegram():
     global telegram_app
     if not TOKEN:
         return
+    if not PUBLIC_BASE_URL or not WEBHOOK_SECRET:
+        raise RuntimeError("Set PUBLIC_BASE_URL and TELEGRAM_WEBHOOK_SECRET for webhook mode")
     telegram_app = Application.builder().token(TOKEN).build()
     handlers = [
         ("start", start), ("myid", myid), ("help", help_cmd),
@@ -303,14 +308,32 @@ async def start_telegram():
         telegram_app.add_handler(CommandHandler(name, handler))
     await telegram_app.initialize()
     await telegram_app.start()
-    await telegram_app.updater.start_polling()
+    await telegram_app.bot.set_webhook(
+        url=f"{PUBLIC_BASE_URL}/telegram/webhook",
+        secret_token=WEBHOOK_SECRET,
+        allowed_updates=Update.ALL_TYPES,
+    )
 
 
 async def stop_telegram():
     if telegram_app:
-        await telegram_app.updater.stop()
         await telegram_app.stop()
         await telegram_app.shutdown()
+
+
+@app.post("/telegram/webhook")
+async def telegram_webhook(
+    request: Request,
+    secret_header: str | None = Header(default=None, alias="X-Telegram-Bot-Api-Secret-Token"),
+):
+    if not WEBHOOK_SECRET or not secret_header or not secrets.compare_digest(secret_header, WEBHOOK_SECRET):
+        raise HTTPException(status_code=403, detail="Invalid Telegram webhook secret")
+    if telegram_app is None:
+        raise HTTPException(status_code=503, detail="Telegram application is not ready")
+    payload = await request.json()
+    update = Update.de_json(payload, telegram_app.bot)
+    await telegram_app.process_update(update)
+    return {"ok": True}
 
 
 @app.on_event("startup")
