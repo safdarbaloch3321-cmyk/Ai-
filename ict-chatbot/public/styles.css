@@ -191,3 +191,25 @@ kbd { padding: 2px 4px; border: 1px solid rgba(155,170,195,.17); border-radius: 
   .composer-hint { width: 100%; }
   .voice-button { flex: 1; }
 }
+
+.voice-send-button {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 13px;
+  border: 1px solid rgba(83, 205, 163, .38);
+  border-radius: 9px;
+  color: #b4f0d9;
+  background: rgba(50, 181, 136, .13);
+  font-size: 10px;
+  font-weight: 750;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.voice-send-button:hover { border-color: rgba(83, 205, 163, .7); background: rgba(50, 181, 136, .2); }
+.voice-send-button:disabled { opacity: .5; cursor: not-allowed; }
+.voice-send-button[hidden] { display: none !important; }
+@media (max-width: 680px) {
+  .voice-send-button { flex: 1; }
+}
