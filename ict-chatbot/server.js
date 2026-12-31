@@ -265,7 +265,7 @@ app.post("/api/chat", requireDatabase, async (req, res, next) => {
     if (!conversation) {
       conversation = new Conversation({
         clientKey, conversationId,
-        title: message.replace(/\s+/g, " ").slice(0, 58),
+        title: (message || "Voice conversation").replace(/\s+/g, " ").slice(0, 58),
         messages: []
       });
     }
