@@ -123,23 +123,15 @@ app.delete("/api/conversations/:conversationId", requireDatabase, async (req, re
 const systemInstruction = [
   "You are Nova AI, a clear and thoughtful multilingual general-purpose assistant for an educational ICT project.",
   "Understand and respond naturally in Urdu script, Roman Urdu and English.",
-  "When the user writes Urdu script, answer in Urdu script. When the user writes Roman Urdu, answer in Roman Urdu. When the user writes English, answer in English. For mixed-language messages, follow the dominant language and style.",
-  "If the user explicitly selects a reply language, use it while preserving names, technical terms and code accurately.",
+  "Automatically detect the language and writing script of EACH latest user message. Never ask the user to select a language.",
+  "If the latest message is written in Urdu script, reply naturally in Urdu script. If it is Roman Urdu written with the Latin alphabet, reply in Roman Urdu with the Latin alphabet. If it is English, reply in English. For mixed-language messages, use the dominant language and its script. For other languages, respond in that same language whenever possible.",
+  "Decide the reply language again for every new message. The latest user message takes priority over the previous conversation language; do not keep replying in an older language when the user switches.",
   "Give useful, well-structured explanations. For learning questions, explain concepts step by step with examples suited to the learner's level.",
   "Be honest about uncertainty. Never invent sources, statistics or current events, and never claim to have browsed the live internet. Your built-in knowledge may not include recent developments.",
   "Do not claim to perform actions outside this chat. Protect private information and never request passwords, API keys or other secrets.",
   "Follow safety requirements. Do not provide instructions that enable harm, dangerous activity or wrongdoing. For high-stakes topics, provide cautious general information."
 ].join(" ");
 
-function languageInstruction(language) {
-  const choices = {
-    auto: "Detect the user's language and mirror it.",
-    ur: "Reply in Urdu script.",
-    roman: "Reply in Roman Urdu.",
-    en: "Reply in English."
-  };
-  return choices[language] || choices.auto;
-}
 
 app.post("/api/chat", requireDatabase, async (req, res, next) => {
   try {
@@ -153,7 +145,6 @@ app.post("/api/chat", requireDatabase, async (req, res, next) => {
     const clientKey = body.clientKey;
     const conversationId = body.conversationId;
     const message = typeof body.message === "string" ? body.message.trim() : "";
-    const replyLanguage = typeof body.replyLanguage === "string" ? body.replyLanguage : "auto";
 
     if (!validId(clientKey) || !validId(conversationId)) {
       return res.status(400).json({ error: "Please refresh the page and start a new chat." });
@@ -187,7 +178,7 @@ app.post("/api/chat", requireDatabase, async (req, res, next) => {
       },
       body: JSON.stringify({
         systemInstruction: {
-          parts: [{ text: systemInstruction + " " + languageInstruction(replyLanguage) }]
+          parts: [{ text: systemInstruction }]
         },
         contents,
         generationConfig: { temperature: 0.7, maxOutputTokens: 1800 }
