@@ -49,3 +49,11 @@ Supported extensions: PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, TXT, CSV, MD, RTF, ODT,
 - Only the Telegram owner ID is authorized to use bot commands.
 - The cloud vault retains synced copies even after the laptop is turned off. Remove cloud copies separately if they are no longer wanted.
 - This MVP does not provide full remote desktop or arbitrary shell execution.
+
+---
+
+## ICT Chatbot — Nova AI
+
+A separate multilingual chatbot project is available in [`ict-chatbot/`](ict-chatbot/). It supports Urdu script, Roman Urdu and English, includes MongoDB-backed chat history, and is deployed separately on Railway.
+
+Project source: https://github.com/safdarbaloch3321-cmyk/Ai-/tree/main/ict-chatbot
