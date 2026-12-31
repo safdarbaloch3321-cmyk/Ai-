@@ -5,7 +5,7 @@ Nova AI is a web-based general-purpose chatbot for an ICT project. It understand
 ## Features
 
 - Multilingual chat: Urdu, Roman Urdu and English.
-- Automatic language matching with an optional reply-language selector.
+- Fully automatic language detection on every message. No language selector is needed; Nova AI mirrors Urdu script, Roman Urdu, English and other supported languages.
 - Multi-turn conversations with saved chat history.
 - MongoDB persistence on Railway.
 - Responsive desktop and mobile interface.
