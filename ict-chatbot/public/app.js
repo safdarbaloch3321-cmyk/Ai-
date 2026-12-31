@@ -66,7 +66,7 @@ function stopVoiceMode() {
   isSpeaking = false;
   voiceButton.classList.remove("active");
   voiceButton.setAttribute("aria-pressed", "false");
-  voiceButtonLabel.textContent = "Voice chat";
+  voiceButtonLabel.textContent = "Talk to Nova";
   voiceSendButton.hidden = true;
   voiceStatus.textContent = "Voice chat is off.";
 }
@@ -257,7 +257,7 @@ async function startVoiceMode() {
     voiceModeActive = true;
     voiceButton.classList.add("active");
     voiceButton.setAttribute("aria-pressed", "true");
-    voiceButtonLabel.textContent = "Stop voice";
+    voiceButtonLabel.textContent = "Stop listening";
     voiceStatus.textContent = "Voice chat is on.";
     startVoiceRecording();
   } catch (error) {
