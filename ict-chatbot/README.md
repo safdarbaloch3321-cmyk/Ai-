@@ -38,7 +38,7 @@ The app is designed to run from this folder as the service root directory.
 Add these variables to the Nova AI app service:
 
 - GEMINI_API_KEY — your private Gemini API key.
-- GEMINI_MODEL — optional; defaults to gemini-3.8-flash.
+- GEMINI_MODEL — optional; defaults to gemini-3.5-flash-lite. Nova AI retries temporary failures and falls back to gemini-3.8-flash.
 - MONGODB_URI — use the MongoDB service's private connection URL, with the database name and admin authentication source appended.
 
 Example variable reference, assuming the database service is named MongoDB:
