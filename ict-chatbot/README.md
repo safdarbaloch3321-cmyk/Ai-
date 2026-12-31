@@ -1,0 +1,56 @@
+# Nova AI — Multilingual ICT Chatbot
+
+Nova AI is a web-based general-purpose chatbot for an ICT project. It understands Urdu script, Roman Urdu and English, and can automatically mirror the language used by the visitor.
+
+## Features
+
+- Multilingual chat: Urdu, Roman Urdu and English.
+- Automatic language matching with an optional reply-language selector.
+- Multi-turn conversations with saved chat history.
+- MongoDB persistence on Railway.
+- Responsive desktop and mobile interface.
+- API key kept on the server in Railway environment variables.
+- Basic request limits, input validation and security headers.
+
+## Technology
+
+- Node.js and Express
+- Google Gemini API
+- MongoDB with Mongoose
+- HTML, CSS and browser JavaScript
+- Railway hosting and deployment
+
+## Run locally
+
+1. Install Node.js 20 or later.
+2. Open this folder in a terminal.
+3. Run npm install.
+4. Copy .env.example to .env and fill in GEMINI_API_KEY and MONGODB_URI.
+5. Run npm start.
+6. Open http://localhost:3000.
+
+Never commit your .env file or publish an API key.
+
+## Railway deployment
+
+The app is designed to run from this folder as the service root directory.
+
+Add these variables to the Nova AI app service:
+
+- GEMINI_API_KEY — your private Gemini API key.
+- GEMINI_MODEL — optional; defaults to gemini-3.8-flash.
+- MONGODB_URI — use the MongoDB service's private connection URL, with the database name and admin authentication source appended.
+
+Example variable reference, assuming the database service is named MongoDB:
+
+\${{MongoDB.MONGO_URL}}/ict_chatbot?authSource=admin
+
+Keep MongoDB and the app service in the same Railway project so the private network reference works.
+
+## Important notes
+
+- The app answers general questions using the connected model. No AI system can guarantee a correct answer to every possible question.
+- Live web search is not included in this version, so do not treat it as a live-news or real-time research service.
+- Conversation history is stored in MongoDB and associated with a random browser-session ID. This is a classroom demo, not a full user-account or multi-tenant production system.
+- Do not enter passwords, API keys, financial details or other sensitive personal information into the public demo.
+- Usage limits or charges may apply to the AI provider and hosting platform. Check each account's current terms and usage dashboard.
