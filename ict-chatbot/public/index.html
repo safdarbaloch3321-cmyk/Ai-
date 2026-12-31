@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="description" content="Nova AI — a multilingual assistant for Urdu, Roman Urdu and English.">
+  <title>Nova AI — Multilingual Assistant</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-symbol">✦</div>
+        <div>
+          <div class="brand-name">NOVA<span>AI</span></div>
+          <div class="brand-caption">MULTILINGUAL ASSISTANT</div>
+        </div>
+      </div>
+      <button class="new-chat-button" id="new-chat" type="button"><span class="plus">＋</span><span>New conversation</span></button>
+      <div class="sidebar-heading">RECENT CONVERSATIONS</div>
+      <div class="history-list" id="history-list"><div class="history-empty">Your chats will appear here.</div></div>
+      <div class="sidebar-footer">
+        <div class="privacy-indicator"><span class="privacy-dot"></span> Your browser session</div>
+        <div class="sidebar-note">Chats are stored for your history. Avoid entering passwords or sensitive personal information.</div>
+        <div class="project-label">ICT PROJECT · NOVA AI</div>
+      </div>
+    </aside>
+
+    <main class="main-panel">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobile-menu" type="button" aria-label="Open menu">☰</button>
+        <div class="topbar-title">
+          <div class="topbar-eyebrow">YOUR AI WORKSPACE</div>
+          <h1>Nova AI <span class="online-mark"></span></h1>
+        </div>
+        <div class="topbar-right">
+          <div class="status-group">
+            <span class="status-chip" id="ai-status"><span class="status-dot"></span> AI checking</span>
+            <span class="status-chip" id="db-status"><span class="status-dot"></span> Database checking</span>
+          </div>
+          <label class="language-control">
+            <span>REPLY LANGUAGE</span>
+            <select id="language-select" aria-label="Reply language">
+              <option value="auto">Auto detect</option>
+              <option value="ur">اردو</option>
+              <option value="roman">Roman Urdu</option>
+              <option value="en">English</option>
+            </select>
+          </label>
+        </div>
+      </header>
+
+      <section class="chat-stage">
+        <div class="message-scroll" id="message-scroll" aria-live="polite">
+          <div class="welcome-panel" id="welcome-panel">
+            <div class="welcome-orbit">
+              <div class="orbit-ring"></div><div class="welcome-star">✦</div>
+              <span class="orbit-dot dot-one"></span><span class="orbit-dot dot-two"></span><span class="orbit-dot dot-three"></span>
+            </div>
+            <div class="welcome-kicker">A SMARTER WAY TO EXPLORE IDEAS</div>
+            <h2>Ask anything.<br><span>In your own language.</span></h2>
+            <p class="welcome-description">A helpful AI companion for learning, problem-solving, writing and exploring new ideas — in Urdu, Roman Urdu or English.</p>
+            <div class="language-pills"><span>اردو</span><span>Roman Urdu</span><span>English</span></div>
+            <div class="suggestion-heading">TRY ASKING</div>
+            <div class="suggestion-grid">
+              <button class="suggestion-card" type="button" data-prompt="Explain artificial intelligence in simple Urdu with examples.">
+                <span class="suggestion-icon violet">✧</span><span><strong>Learn something</strong><small>Explain AI in simple words</small></span><span class="suggestion-arrow">↗</span>
+              </button>
+              <button class="suggestion-card" type="button" data-prompt="Mujhe C language ke loops Roman Urdu mein examples ke sath samjhao.">
+                <span class="suggestion-icon blue">⌘</span><span><strong>Study smarter</strong><small>Practice C language loops</small></span><span class="suggestion-arrow">↗</span>
+              </button>
+              <button class="suggestion-card" type="button" data-prompt="Write a professional introduction for my ICT project in English.">
+                <span class="suggestion-icon orange">✎</span><span><strong>Create something</strong><small>Write a project introduction</small></span><span class="suggestion-arrow">↗</span>
+              </button>
+              <button class="suggestion-card" type="button" data-prompt="پاکستان میں تعلیم کے نظام کو بہتر بنانے کے تین طریقے اردو میں بتائیں۔">
+                <span class="suggestion-icon green">◎</span><span><strong>Explore an idea</strong><small>تعلیم کے نظام پر بات کریں</small></span><span class="suggestion-arrow">↗</span>
+              </button>
+            </div>
+          </div>
+          <div class="messages" id="messages"></div>
+        </div>
+        <div class="composer-wrap">
+          <form class="composer" id="chat-form">
+            <label class="sr-only" for="message-input">Your message</label>
+            <textarea id="message-input" rows="1" maxlength="5000" placeholder="Message Nova AI..." autocomplete="off"></textarea>
+            <div class="composer-bottom">
+              <span class="composer-hint"><kbd>Enter</kbd> to send · <kbd>Shift + Enter</kbd> for a new line</span>
+              <button class="send-button" id="send-button" type="submit" aria-label="Send message"><span>Send</span><span class="send-arrow">↑</span></button>
+            </div>
+          </form>
+          <div class="disclaimer">Nova AI can make mistakes. Check important information with reliable sources.</div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
