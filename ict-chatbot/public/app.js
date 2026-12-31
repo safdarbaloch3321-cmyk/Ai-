@@ -194,8 +194,8 @@ function stopVoiceRecording(sendRecording) {
 function speakText(text) {
   if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
     if (voiceModeActive) {
-      voiceStatus.textContent = "Text-to-speech is unavailable in this browser.";
-      setTimeout(startVoiceRecording, 700);
+      voiceStatus.textContent = "Text-to-speech is unavailable in this browser. Voice session stopped.";
+      stopVoiceMode();
     }
     return;
   }
@@ -219,15 +219,15 @@ function speakText(text) {
   utterance.onend = () => {
     isSpeaking = false;
     if (voiceModeActive) {
-      voiceStatus.textContent = "Listening again… speak when you are ready.";
-      setTimeout(startVoiceRecording, 600);
+      stopVoiceMode();
+      voiceStatus.textContent = "Reply finished. Tap Talk to Baloch AI when you want to speak again.";
     }
   };
   utterance.onerror = () => {
     isSpeaking = false;
     if (voiceModeActive) {
-      voiceStatus.textContent = "Voice playback was unavailable. You can still read the reply.";
-      setTimeout(startVoiceRecording, 900);
+      stopVoiceMode();
+      voiceStatus.textContent = "Voice playback ended. Tap Talk to Baloch AI to start again.";
     }
   };
 
@@ -490,12 +490,27 @@ async function sendMessage(message, audioPayload = null) {
       const userBubble = userRow.querySelector(".message-bubble");
       if (userBubble) userBubble.textContent = result.transcript;
     }
-    if (audioPayload && result.transcript) {\n      const spoken = result.transcript.toLowerCase().trim().replace(/[.!?،۔]+$/g, "");\n      const stopWords = /^(stop|stop listening|turn off|band karo|band kar do|bas|ruk jao|رک جاؤ|بند کرو|بند کر دو|خاموش ہو جاؤ)$/i;\n      const startWords = /^(start|start listening|resume|shuru|shuru karo|dobara shuru|چالو کرو|شروع کرو|دوبارہ شروع کرو)$/i;\n      if (stopWords.test(spoken)) {\n        const bubble = userRow.querySelector(".message-bubble"); if (bubble) bubble.textContent = result.transcript;\n        addMessage("assistant", "Voice mode stopped. You can start it again whenever you are ready.");\n        stopVoiceMode(); await loadHistory(); return;\n      }\n      if (startWords.test(spoken)) {\n        const bubble = userRow.querySelector(".message-bubble"); if (bubble) bubble.textContent = result.transcript;\n        addMessage("assistant", "Voice mode is on. Go ahead and speak.");\n        voiceStatus.textContent = "Listening again…"; await loadHistory(); return;\n      }\n    }\n    addMessage("assistant", result.answer);
+    if (audioPayload && result.transcript) {
+      const spoken = result.transcript.toLowerCase().trim().replace(/[.!?،۔]+$/g, "");
+      const stopWords = /^(stop|stop listening|turn off|band karo|band kar do|bas|ruk jao|رک جاؤ|بند کرو|بند کر دو|خاموش ہو جاؤ)$/i;
+      const startWords = /^(start|start listening|resume|shuru|shuru karo|dobara shuru|چالو کرو|شروع کرو|دوبارہ شروع کرو)$/i;
+      if (stopWords.test(spoken)) {
+        const bubble = userRow.querySelector(".message-bubble"); if (bubble) bubble.textContent = result.transcript;
+        addMessage("assistant", "Voice mode stopped. You can start it again whenever you are ready.");
+        stopVoiceMode(); await loadHistory(); return;
+      }
+      if (startWords.test(spoken)) {
+        const bubble = userRow.querySelector(".message-bubble"); if (bubble) bubble.textContent = result.transcript;
+        addMessage("assistant", "Voice mode is on. Go ahead and speak.");
+        voiceStatus.textContent = "Listening again…"; await loadHistory(); return;
+      }
+    }
+    addMessage("assistant", result.answer);
     if (voiceModeActive) speakText(result.answer);
     await loadHistory();
   } catch (error) {
     typingRow.remove();
-    addMessage("assistant", "I couldn't complete that request.\n\n" + error.message);
+    addMessage("assistant", "I couldn't complete that request.\n__NL__" + error.message);
     if (error.message.includes("GEMINI_API_KEY")) setStatus(aiStatus, "AI setup needed", "warn");
     if (error.message.toLowerCase().includes("database")) setStatus(dbStatus, "Database offline", "bad");
     if (voiceModeActive) voiceStatus.textContent = error.message;
@@ -505,9 +520,7 @@ async function sendMessage(message, audioPayload = null) {
     voiceSendButton.disabled = false;
     input.focus();
     messageScroll.scrollTop = messageScroll.scrollHeight;
-    if (voiceModeActive && !isSpeaking && !voiceRecorder) {
-      setTimeout(startVoiceRecording, 900);
-    }
+    // Voice replies are one-shot: do not automatically reopen the microphone here.
   }
 }
 
@@ -541,4 +554,60 @@ showWelcome();
 setupVoiceChat();
 checkHealth();
 loadHistory();
-setInterval(checkHealth, 30000);\nconst pageTitles = { overview: "Overview", dashboard: "Dashboard", chat: "AI Chat" };\nfunction showPage(name) { const page = pageTitles[name] ? name : "overview"; document.querySelectorAll(".page-view").forEach(v => v.classList.toggle("active", v.id === "page-" + page)); document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.page === page)); const title = document.querySelector("#page-title"); if (title) title.textContent = pageTitles[page]; sidebar.classList.remove("open"); if (page === "chat") setTimeout(() => input.focus(), 80); }\ndocument.querySelectorAll("[data-page]").forEach(b => b.addEventListener("click", () => showPage(b.dataset.page)));\ndocument.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => showPage(b.dataset.go)));\ndocument.querySelector(".brand")?.addEventListener("click", e => { e.preventDefault(); showPage("overview"); });\n
+setInterval(checkHealth, 30000);
+const pageTitles = { overview: "Overview", dashboard: "Dashboard", chat: "New chat", images: "Images", library: "Library", plugins: "Plugins", more: "More" };
+function showPage(name) {
+  const page = pageTitles[name] ? name : "chat";
+  document.querySelectorAll(".page-view").forEach(v => v.classList.toggle("active", v.id === "page-" + page));
+  document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.page === page));
+  const title = document.querySelector("#page-title");
+  if (title) title.innerHTML = pageTitles[page] + ' <span class="online-mark"></span>';
+  sidebar.classList.remove("open");
+  if (page === "chat") setTimeout(() => input.focus(), 80);
+  if (page === "library") renderLibrary();
+}
+document.querySelectorAll("[data-page]").forEach(b => b.addEventListener("click", () => showPage(b.dataset.page)));
+document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => showPage(b.dataset.go)));
+document.querySelector(".brand")?.addEventListener("click", () => showPage("overview"));
+
+const LIBRARY_KEY = "balochAiLibrary";
+function readLibrary() {
+  try { const value = JSON.parse(localStorage.getItem(LIBRARY_KEY) || "[]"); return Array.isArray(value) ? value : []; }
+  catch (_error) { return []; }
+}
+function renderLibrary() {
+  const items = $("#library-items"), count = $("#library-count");
+  if (!items || !count) return;
+  const saved = readLibrary();
+  count.textContent = saved.length + (saved.length === 1 ? " saved item" : " saved items");
+  items.replaceChildren();
+  if (!saved.length) {
+    const empty = document.createElement("div"); empty.className = "library-empty";
+    empty.textContent = "Your library is empty. Save a prompt from the Images workspace to begin.";
+    items.append(empty); return;
+  }
+  saved.forEach((item, index) => {
+    const card = document.createElement("article"); card.className = "library-item";
+    const title = document.createElement("strong"); title.textContent = item.title || "Saved image prompt";
+    const content = document.createElement("p"); content.textContent = item.text;
+    const actions = document.createElement("div"); actions.className = "library-item-actions";
+    const use = document.createElement("button"); use.type = "button"; use.className = "secondary-action"; use.textContent = "Use prompt";
+    use.addEventListener("click", () => { $("#image-prompt").value = item.text; showPage("images"); });
+    const remove = document.createElement("button"); remove.type = "button"; remove.className = "secondary-action"; remove.textContent = "Remove";
+    remove.addEventListener("click", () => { const next = readLibrary(); next.splice(index, 1); localStorage.setItem(LIBRARY_KEY, JSON.stringify(next)); renderLibrary(); });
+    actions.append(use, remove); card.append(title, content, actions); items.append(card);
+  });
+}
+$("#save-image-prompt")?.addEventListener("click", () => {
+  const value = $("#image-prompt").value.trim();
+  if (!value) return showToast("Write an image idea first.");
+  const saved = readLibrary(); saved.unshift({ title: value.slice(0, 48), text: value, savedAt: Date.now() });
+  localStorage.setItem(LIBRARY_KEY, JSON.stringify(saved)); showToast("Prompt saved to your Library.");
+});
+$("#improve-image-prompt")?.addEventListener("click", () => {
+  const value = $("#image-prompt").value.trim();
+  if (!value) return showToast("Write an image idea first.");
+  showPage("chat"); input.value = "Improve this image-generation prompt with a clear subject, visual style, composition, lighting and aspect ratio:\n\n" + value; form.requestSubmit();
+});
+$("#refresh-library")?.addEventListener("click", renderLibrary);
+renderLibrary();
