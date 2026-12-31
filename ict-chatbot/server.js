@@ -139,22 +139,39 @@ function wait(ms) {
 }
 
 async function generateGeminiAnswer(contents, audioMode = false) {
-  const models = [...new Set(["gemini-3.5-flash-lite", MODEL, "gemini-3.8-flash"])];
+  // Keep a small fallback ladder: model capacity limits can differ by model.
+  const models = [...new Set([
+    MODEL,
+    "gemini-3.8-flash",
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash-lite"
+  ])];
   let lastStatus = null;
   let lastMessage = "";
 
   for (const model of models) {
-    const attempts = model === "gemini-3.5-flash-lite" ? 2 : 1;
+    // Google Search grounding can have its own limits. If a grounded request
+    // gets 429, retry this model once without Search before moving on.
+    for (const useSearch of [true, false]) {
+      const endpoint =
+        "https://generativelanguage.googleapis.com/v1beta/models/" +
+        encodeURIComponent(model) +
+        ":generateContent";
+      const currentDateTime = new Intl.DateTimeFormat("en-PK", {
+        timeZone: "Asia/Karachi",
+        dateStyle: "full",
+        timeStyle: "long"
+      }).format(new Date());
+      const liveContext =
+        "\nCurrent date and time in Pakistan (Asia/Karachi): " +
+        currentDateTime +
+        ". Use this as the authoritative answer for questions about today’s date or current local time.";
+      const searchFallbackNote = useSearch
+        ? ""
+        : "\nGoogle Search is unavailable for this attempt. Do not claim to have searched or present changing facts as verified; explain uncertainty when current information is required.";
+      const systemText = systemInstruction + liveContext + searchFallbackNote;
 
-    for (let attempt = 0; attempt < attempts; attempt += 1) {
       try {
-        const endpoint =
-          "https://generativelanguage.googleapis.com/v1beta/models/" +
-          encodeURIComponent(model) +
-          ":generateContent";
-
-        const currentDateTime = new Intl.DateTimeFormat("en-PK", { timeZone: "Asia/Karachi", dateStyle: "full", timeStyle: "long" }).format(new Date());
-        const liveContext = "\nCurrent date and time in Pakistan (Asia/Karachi): " + currentDateTime + ". Use this as the authoritative answer for questions about today’s date or current local time.";
         const upstream = await fetch(endpoint, {
           method: "POST",
           headers: {
@@ -165,12 +182,12 @@ async function generateGeminiAnswer(contents, audioMode = false) {
             systemInstruction: {
               parts: [{
                 text: audioMode
-                  ? systemInstruction + liveContext + " For the latest audio message, identify the spoken words and language. Reply in the same language and writing style as the speaker. Return only a valid JSON object with exactly two string properties: transcript (a faithful transcription of the user's speech in its natural script) and reply (your helpful answer to the spoken request). Do not wrap the JSON in Markdown."
-                  : systemInstruction + liveContext
+                  ? systemText + " For the latest audio message, identify the spoken words and language. Reply in the same language and writing style as the speaker. Return only a valid JSON object with exactly two string properties: transcript (a faithful transcription of the user's speech in its natural script) and reply (your helpful answer to the spoken request). Do not wrap the JSON in Markdown."
+                  : systemText
               }]
             },
             contents,
-            tools: [{ google_search: {} }],
+            ...(useSearch ? { tools: [{ google_search: {} }] } : {}),
             generationConfig: {
               temperature: 0.7,
               maxOutputTokens: audioMode ? 1400 : 1000,
@@ -189,47 +206,62 @@ async function generateGeminiAnswer(contents, audioMode = false) {
             .trim();
 
           if (answer) {
-            console.log("Gemini reply succeeded using model:", model);
+            console.log("Gemini reply succeeded:", model, "Google Search:", useSearch);
             const grounding = payload.candidates?.[0]?.groundingMetadata || {};
-            const sources = (grounding.groundingChunks || [])
-              .map((chunk) => chunk.web)
-              .filter((web) => web && typeof web.uri === "string" && web.uri.startsWith("http"))
-              .map((web) => ({ title: String(web.title || "Web source").slice(0, 180), url: web.uri }))
-              .filter((source, index, all) => all.findIndex((item) => item.url === source.url) === index)
-              .slice(0, 6);
+            const sources = useSearch
+              ? (grounding.groundingChunks || [])
+                  .map((chunk) => chunk.web)
+                  .filter((web) => web && typeof web.uri === "string" && web.uri.startsWith("http"))
+                  .map((web) => ({ title: String(web.title || "Web source").slice(0, 180), url: web.uri }))
+                  .filter((source, index, all) => all.findIndex((item) => item.url === source.url) === index)
+                  .slice(0, 6)
+              : [];
             return { answer, model, sources };
           }
 
           lastStatus = 502;
           lastMessage = "The AI model returned an empty reply.";
           console.warn("Gemini returned an empty reply from model:", model);
-        } else {
-          lastStatus = upstream.status;
-          lastMessage = payload.error?.message || "The AI provider did not complete the request.";
-          console.warn(
-            "Gemini model " + model + " returned HTTP " + upstream.status + ": " +
-            String(lastMessage).slice(0, 240)
-          );
-
-          if (upstream.status === 401 || upstream.status === 403) {
-            const authError = new Error("Gemini rejected the API key. Check the key in Railway Variables.");
-            authError.status = upstream.status;
-            throw authError;
-          }
-
-          const retryable = [408, 429, 500, 502, 503, 504].includes(upstream.status);
-          if (!retryable) break;
+          break;
         }
+
+        lastStatus = upstream.status;
+        lastMessage = payload.error?.message || "The AI provider did not complete the request.";
+        console.warn(
+          "Gemini model " + model + " (Google Search " + (useSearch ? "on" : "off") +
+          ") returned HTTP " + upstream.status + ": " + String(lastMessage).slice(0, 300)
+        );
+
+        if (upstream.status === 401 || upstream.status === 403) {
+          const authError = new Error("Gemini rejected the API key. Check the key in Railway Variables.");
+          authError.status = upstream.status;
+          throw authError;
+        }
+
+        if (upstream.status === 429 && useSearch) {
+          // Try the same model without Search: the grounding quota may be the
+          // exhausted resource, while ordinary chat generation may still work.
+          continue;
+        }
+
+        if ([408, 500, 502, 503, 504].includes(upstream.status)) {
+          // One bounded exponential-style pause; never hammer the provider.
+          await wait(1200);
+          continue;
+        }
+
+        // A 429 without Search (or a non-retryable error) moves to next model.
+        break;
       } catch (error) {
         if (error.status === 401 || error.status === 403) throw error;
         lastMessage = error.name === "TimeoutError" || error.name === "AbortError"
           ? "The AI model took too long to respond."
           : error.message || "Network request failed.";
         console.warn("Gemini model " + model + " attempt failed:", String(lastMessage).slice(0, 240));
-      }
-
-      if (attempt + 1 < attempts) {
-        await wait(650 * (attempt + 1));
+        if (error.name === "TimeoutError" || error.name === "AbortError") {
+          lastStatus = 504;
+        }
+        break;
       }
     }
   }
@@ -238,7 +270,6 @@ async function generateGeminiAnswer(contents, audioMode = false) {
   finalError.status = lastStatus || 503;
   throw finalError;
 }
-
 
 app.post("/api/chat", requireDatabase, async (req, res, next) => {
   try {
