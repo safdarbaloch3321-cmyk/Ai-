@@ -15,6 +15,17 @@ Nova AI is a web-based general-purpose chatbot for an ICT project. It understand
 - API key kept on the server in Railway environment variables.
 - Basic request limits, input validation and security headers.
 
+## Using voice chat
+
+1. Open Nova AI over its Railway HTTPS address.
+2. Select **Voice chat** and allow microphone access in the browser.
+3. Speak naturally, then select **Send voice**. A recording is also sent automatically when the 15-second recording limit is reached.
+4. Nova AI transcribes the spoken request, replies in the detected language and reads the answer aloud.
+5. Voice chat begins listening for the next turn after the reply. Select **Stop voice** to end the session.
+6. Use **Listen** under any assistant reply to hear it again.
+
+Voice recordings are sent to the Gemini API for processing. Nova AI stores the recognized transcript and assistant reply in MongoDB, not the original recording. Spoken playback uses voices available in the browser/operating system; availability and Urdu pronunciation can vary by device.
+
 ## Technology
 
 - Node.js and Express
