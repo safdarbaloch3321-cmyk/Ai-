@@ -21,7 +21,7 @@ app.use(helmet({
   }},
   referrerPolicy: { policy: "strict-origin-when-cross-origin" }
 }));
-app.use(express.json({ limit: "24kb" }));
+app.use(express.json({ limit: "8mb" }));
 app.use("/api", rateLimit({
   windowMs: 60000, limit: 35, standardHeaders: "draft-8", legacyHeaders: false,
   message: { error: "Too many requests. Please pause for a moment and try again." }
@@ -138,7 +138,7 @@ function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function generateGeminiAnswer(contents) {
+async function generateGeminiAnswer(contents, audioMode = false) {
   const models = [...new Set(["gemini-3.5-flash-lite", MODEL, "gemini-3.8-flash"])];
   let lastStatus = null;
   let lastMessage = "";
@@ -160,11 +160,18 @@ async function generateGeminiAnswer(contents) {
             "x-goog-api-key": process.env.GEMINI_API_KEY
           },
           body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemInstruction }] },
+            systemInstruction: {
+              parts: [{
+                text: audioMode
+                  ? systemInstruction + " For the latest audio message, identify the spoken words and language. Reply in the same language and writing style as the speaker. Return only a valid JSON object with exactly two string properties: transcript (a faithful transcription of the user's speech in its natural script) and reply (your helpful answer to the spoken request). Do not wrap the JSON in Markdown."
+                  : systemInstruction
+              }]
+            },
             contents,
             generationConfig: {
               temperature: 0.7,
-              maxOutputTokens: 1000
+              maxOutputTokens: audioMode ? 1400 : 1000,
+              ...(audioMode ? { responseMimeType: "application/json" } : {})
             }
           }),
           signal: AbortSignal.timeout(12000)
@@ -235,11 +242,22 @@ app.post("/api/chat", requireDatabase, async (req, res, next) => {
     const clientKey = body.clientKey;
     const conversationId = body.conversationId;
     const message = typeof body.message === "string" ? body.message.trim() : "";
+    const audioBase64 = typeof body.audioBase64 === "string" ? body.audioBase64 : "";
+    const audioMimeType = typeof body.audioMimeType === "string" ? body.audioMimeType.toLowerCase() : "";
+    const isAudio = Boolean(audioBase64);
 
     if (!validId(clientKey) || !validId(conversationId)) {
       return res.status(400).json({ error: "Please refresh the page and start a new chat." });
     }
-    if (!message || message.length > 5000) {
+    if (isAudio) {
+      const allowedAudioTypes = new Set(["audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/mp3", "audio/wav", "audio/aac", "audio/opus"]);
+      if (!allowedAudioTypes.has(audioMimeType)) {
+        return res.status(400).json({ error: "This microphone recording format is not supported. Try Google Chrome." });
+      }
+      if (audioBase64.length > 5000000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(audioBase64)) {
+        return res.status(413).json({ error: "The voice recording is too large. Please record a shorter message." });
+      }
+    } else if (!message || message.length > 5000) {
       return res.status(400).json({ error: "Please enter a message between 1 and 5,000 characters." });
     }
 
@@ -256,11 +274,21 @@ app.post("/api/chat", requireDatabase, async (req, res, next) => {
       role: item.role === "assistant" ? "model" : "user",
       parts: [{ text: item.text }]
     }));
-    contents.push({ role: "user", parts: [{ text: message }] });
+    if (isAudio) {
+      contents.push({
+        role: "user",
+        parts: [
+          { text: "Please listen to the attached voice message. Understand the request and respond in the same language the speaker used." },
+          { inlineData: { mimeType: audioMimeType, data: audioBase64 } }
+        ]
+      });
+    } else {
+      contents.push({ role: "user", parts: [{ text: message }] });
+    }
 
     let aiResult;
     try {
-      aiResult = await generateGeminiAnswer(contents);
+      aiResult = await generateGeminiAnswer(contents, isAudio);
     } catch (aiError) {
       console.error("All Gemini attempts failed:", aiError.message);
       if (aiError.status === 401 || aiError.status === 403) {
@@ -274,17 +302,38 @@ app.post("/api/chat", requireDatabase, async (req, res, next) => {
       });
     }
 
-    const answer = aiResult.answer;
+    let answer = aiResult.answer;
+    let savedUserMessage = message;
+    let transcript = "";
 
+    if (isAudio) {
+      try {
+        const parsed = JSON.parse(answer);
+        transcript = typeof parsed.transcript === "string" ? parsed.transcript.trim() : "";
+        answer = typeof parsed.reply === "string" ? parsed.reply.trim() : "";
+      } catch (_error) {
+        console.warn("Gemini audio response was not valid JSON; keeping a basic voice-message label.");
+      }
+
+      if (!answer) {
+        return res.status(502).json({ error: "Nova AI could not understand that recording. Please try speaking a little more clearly." });
+      }
+      savedUserMessage = transcript || "Voice message";
+    }
 
     conversation.messages.push(
-      { role: "user", text: message, createdAt: new Date() },
+      { role: "user", text: savedUserMessage, createdAt: new Date() },
       { role: "assistant", text: answer, createdAt: new Date() }
     );
     if (conversation.messages.length > 60) conversation.messages = conversation.messages.slice(-60);
     await conversation.save();
 
-    res.json({ answer, conversationId, title: conversation.title });
+    res.json({
+      answer,
+      conversationId,
+      title: conversation.title,
+      ...(isAudio ? { transcript: savedUserMessage } : {})
+    });
   } catch (error) {
     if (error.name === "AbortError" || error.name === "TimeoutError") {
       return res.status(504).json({ error: "The AI response took too long. Please try again." });
