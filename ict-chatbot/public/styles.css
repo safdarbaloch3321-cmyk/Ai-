@@ -310,3 +310,11 @@ kbd { padding: 2px 4px; border: 1px solid rgba(155,170,195,.17); border-radius: 
 .empty-orbit-base{position:absolute;z-index:0;bottom:12px;width:min(34vw,430px);height:48px;border-top:3px solid #0ebeff;border-radius:50%;filter:drop-shadow(0 0 10px #058fff);opacity:.85}
 @media(max-width:1100px){.launch-mascot-space:before{width:min(42vw,390px)}.empty-orbit{width:min(39vw,350px)}.empty-orbit-base{width:min(40vw,360px)}}
 @media(max-width:700px){.launch-mascot-space{display:grid;min-height:220px;height:220px}.launch-mascot-space:before{width:205px}.launch-mascot-space:after{width:175px;height:70px}.empty-orbit{width:185px;height:75px}.empty-orbit.orbit-two{height:100px}.empty-orbit.orbit-three{height:90px}.empty-orbit-ring{width:165px;height:60px}.empty-orbit-base{width:185px;bottom:2px;height:25px}}
+
+/* Baloch AI holographic avatar */
+.launch-mascot-space{position:relative;display:grid;place-items:center;min-height:510px}
+.launch-avatar{position:relative;z-index:2;display:block;width:min(100%,570px);height:auto;max-height:590px;object-fit:contain;filter:drop-shadow(0 0 22px rgba(0,158,255,.28));animation:avatar-hover 5s ease-in-out infinite}
+@keyframes avatar-hover{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@media(max-width:1100px){.launch-mascot-space{min-height:430px}.launch-avatar{width:min(100%,440px)}}
+@media(max-width:700px){.launch-mascot-space{display:grid;min-height:245px;height:245px}.launch-avatar{width:min(100%,280px);max-height:245px}}
+@media(prefers-reduced-motion:reduce){.launch-avatar{animation:none}}
