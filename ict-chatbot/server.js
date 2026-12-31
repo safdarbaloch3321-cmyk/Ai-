@@ -8,7 +8,7 @@ const rateLimit = require("express-rate-limit");
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const MONGODB_URI = process.env.MONGODB_URI || "";
 
 app.disable("x-powered-by");
@@ -133,6 +133,95 @@ const systemInstruction = [
 ].join(" ");
 
 
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function generateGeminiAnswer(contents) {
+  const models = [...new Set(["gemini-3.5-flash-lite", MODEL, "gemini-3.8-flash"])];
+  let lastStatus = null;
+  let lastMessage = "";
+
+  for (const model of models) {
+    const attempts = model === "gemini-3.5-flash-lite" ? 2 : 1;
+
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+      try {
+        const endpoint =
+          "https://generativelanguage.googleapis.com/v1beta/models/" +
+          encodeURIComponent(model) +
+          ":generateContent";
+
+        const upstream = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": process.env.GEMINI_API_KEY
+          },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemInstruction }] },
+            contents,
+            generationConfig: {
+              temperature: 0.7,
+              maxOutputTokens: 1000
+            }
+          }),
+          signal: AbortSignal.timeout(12000)
+        });
+
+        const payload = await upstream.json().catch(() => ({}));
+
+        if (upstream.ok) {
+          const answer = (payload.candidates?.[0]?.content?.parts || [])
+            .map((part) => typeof part.text === "string" ? part.text : "")
+            .join("")
+            .trim();
+
+          if (answer) {
+            console.log("Gemini reply succeeded using model:", model);
+            return { answer, model };
+          }
+
+          lastStatus = 502;
+          lastMessage = "The AI model returned an empty reply.";
+          console.warn("Gemini returned an empty reply from model:", model);
+        } else {
+          lastStatus = upstream.status;
+          lastMessage = payload.error?.message || "The AI provider did not complete the request.";
+          console.warn(
+            "Gemini model " + model + " returned HTTP " + upstream.status + ": " +
+            String(lastMessage).slice(0, 240)
+          );
+
+          if (upstream.status === 401 || upstream.status === 403) {
+            const authError = new Error("Gemini rejected the API key. Check the key in Railway Variables.");
+            authError.status = upstream.status;
+            throw authError;
+          }
+
+          const retryable = [408, 429, 500, 502, 503, 504].includes(upstream.status);
+          if (!retryable) break;
+        }
+      } catch (error) {
+        if (error.status === 401 || error.status === 403) throw error;
+        lastMessage = error.name === "TimeoutError" || error.name === "AbortError"
+          ? "The AI model took too long to respond."
+          : error.message || "Network request failed.";
+        console.warn("Gemini model " + model + " attempt failed:", String(lastMessage).slice(0, 240));
+      }
+
+      if (attempt + 1 < attempts) {
+        await wait(650 * (attempt + 1));
+      }
+    }
+  }
+
+  const finalError = new Error(lastMessage || "All available AI models are temporarily unavailable.");
+  finalError.status = lastStatus || 503;
+  throw finalError;
+}
+
+
 app.post("/api/chat", requireDatabase, async (req, res, next) => {
   try {
     if (!process.env.GEMINI_API_KEY) {
@@ -168,38 +257,24 @@ app.post("/api/chat", requireDatabase, async (req, res, next) => {
     }));
     contents.push({ role: "user", parts: [{ text: message }] });
 
-    const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" +
-      encodeURIComponent(MODEL) + ":generateContent";
-    const upstream = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": process.env.GEMINI_API_KEY
-      },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: systemInstruction }]
-        },
-        contents,
-        generationConfig: { temperature: 0.7, maxOutputTokens: 1800 }
-      }),
-      signal: AbortSignal.timeout(75000)
-    });
-
-    if (!upstream.ok) {
-      console.error("Gemini request failed with HTTP status:", upstream.status);
-      return res.status(upstream.status === 429 ? 429 : 502).json({
-        error: upstream.status === 429
-          ? "The AI service is receiving too many requests. Please try again shortly."
-          : "The AI service could not complete this request. Check the API key and model settings."
+    let aiResult;
+    try {
+      aiResult = await generateGeminiAnswer(contents);
+    } catch (aiError) {
+      console.error("All Gemini attempts failed:", aiError.message);
+      if (aiError.status === 401 || aiError.status === 403) {
+        return res.status(502).json({ error: "Gemini rejected the API key. Check GEMINI_API_KEY in Railway Variables." });
+      }
+      if (aiError.status === 429) {
+        return res.status(429).json({ error: "The AI service is busy or the usage limit has been reached. Please try again shortly." });
+      }
+      return res.status(503).json({
+        error: "Nova AI could not reach an available Gemini model after retrying. Please try sending your message again."
       });
     }
 
-    const payload = await upstream.json();
-    const answer = (payload.candidates?.[0]?.content?.parts || [])
-      .map((part) => typeof part.text === "string" ? part.text : "")
-      .join("").trim();
-    if (!answer) return res.status(502).json({ error: "The AI service returned an empty reply. Please try again." });
+    const answer = aiResult.answer;
+
 
     conversation.messages.push(
       { role: "user", text: message, createdAt: new Date() },
