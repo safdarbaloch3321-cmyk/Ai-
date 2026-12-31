@@ -12,6 +12,15 @@ const aiStatus = $("#ai-status");
 const dbStatus = $("#db-status");
 const toast = $("#toast");
 const sidebar = $("#sidebar");
+const voiceButton = $("#voice-button");
+const voiceButtonLabel = $("#voice-button-label");
+const voiceStatus = $("#voice-status");
+const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = null;
+let voiceModeActive = false;
+let recognitionRunning = false;
+let isSpeaking = false;
+let voiceRestartTimer = null;
 
 function makeId() {
   if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
@@ -35,6 +44,141 @@ function showToast(message) {
   toast.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.remove("show"), 3200);
+}
+
+function stopVoiceMode(showMessage = true) {
+  voiceModeActive = false;
+  clearTimeout(voiceRestartTimer);
+  if (recognition && recognitionRunning) {
+    try { recognition.stop(); } catch (_error) { /* Recognition may already be stopped. */ }
+  }
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  recognitionRunning = false;
+  isSpeaking = false;
+  voiceButton.classList.remove("active");
+  voiceButton.setAttribute("aria-pressed", "false");
+  voiceButtonLabel.textContent = "Voice chat";
+  voiceStatus.textContent = showMessage ? "Voice chat is off." : "Voice chat stopped.";
+}
+
+function startVoiceListening() {
+  if (!voiceModeActive || !recognition || isSending || isSpeaking || recognitionRunning) return;
+  clearTimeout(voiceRestartTimer);
+  try {
+    recognition.start();
+  } catch (error) {
+    if (error.name !== "InvalidStateError") {
+      voiceStatus.textContent = "Microphone could not start. Check your browser permission.";
+      showToast("Could not start the microphone. Check microphone permission.");
+    }
+  }
+}
+
+function speakText(text, resumeListening = false) {
+  if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
+    if (resumeListening && voiceModeActive) startVoiceListening();
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  const containsUrduScript = /[\u0600-\u06FF]/u.test(text);
+  const containsArabicScript = /[\u0600-\u06FF]/u.test(text);
+  utterance.lang = containsUrduScript ? "ur-PK" : (navigator.language || "en-US");
+  utterance.rate = 1;
+  utterance.pitch = 1;
+
+  const voices = window.speechSynthesis.getVoices();
+  const preferredPrefix = containsArabicScript ? "ur" : (utterance.lang.split("-")[0] || "en");
+  const preferredVoice = voices.find((voice) => voice.lang.toLowerCase().startsWith(preferredPrefix));
+  if (preferredVoice) utterance.voice = preferredVoice;
+
+  utterance.onstart = () => {
+    isSpeaking = true;
+    if (voiceModeActive) voiceStatus.textContent = "Nova AI is speaking…";
+  };
+  utterance.onend = () => {
+    isSpeaking = false;
+    if (resumeListening && voiceModeActive) {
+      voiceStatus.textContent = "Listening… speak when you are ready.";
+      voiceRestartTimer = setTimeout(startVoiceListening, 450);
+    }
+  };
+  utterance.onerror = () => {
+    isSpeaking = false;
+    if (resumeListening && voiceModeActive) {
+      voiceStatus.textContent = "Voice playback is unavailable. Listening again…";
+      voiceRestartTimer = setTimeout(startVoiceListening, 700);
+    }
+  };
+
+  window.speechSynthesis.speak(utterance);
+}
+
+function setupVoiceChat() {
+  if (!SpeechRecognitionAPI || !("speechSynthesis" in window)) {
+    voiceButton.disabled = true;
+    voiceButton.title = "Voice chat is not supported by this browser.";
+    voiceStatus.textContent = "Voice chat needs a browser with speech recognition and speech playback. Try the latest Google Chrome.";
+    return;
+  }
+
+  recognition = new SpeechRecognitionAPI();
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+  recognition.lang = navigator.language || "en-US";
+
+  recognition.onstart = () => {
+    recognitionRunning = true;
+    voiceStatus.textContent = "Listening… speak naturally. Nova will answer aloud.";
+  };
+
+  recognition.onresult = (event) => {
+    const result = event.results && event.results[event.results.length - 1];
+    const transcript = result && result[0] ? result[0].transcript.trim() : "";
+    if (!transcript) return;
+
+    input.value = transcript;
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 150) + "px";
+    voiceStatus.textContent = "You said: " + transcript;
+    sendMessage(transcript);
+  };
+
+  recognition.onerror = (event) => {
+    if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+      stopVoiceMode(false);
+      voiceStatus.textContent = "Microphone access was blocked. Allow microphone permission in your browser and try again.";
+      showToast("Please allow microphone access for Nova AI.");
+    } else if (event.error === "audio-capture") {
+      stopVoiceMode(false);
+      voiceStatus.textContent = "No microphone was found. Connect a microphone and try again.";
+      showToast("No microphone was found.");
+    } else if (event.error !== "no-speech" && event.error !== "aborted") {
+      voiceStatus.textContent = "Speech recognition had a problem. Try speaking again.";
+    }
+  };
+
+  recognition.onend = () => {
+    recognitionRunning = false;
+    if (voiceModeActive && !isSending && !isSpeaking) {
+      voiceRestartTimer = setTimeout(startVoiceListening, 500);
+    }
+  };
+
+  voiceButton.addEventListener("click", () => {
+    if (voiceModeActive) {
+      stopVoiceMode();
+      return;
+    }
+    voiceModeActive = true;
+    voiceButton.classList.add("active");
+    voiceButton.setAttribute("aria-pressed", "true");
+    voiceButtonLabel.textContent = "Stop voice";
+    voiceStatus.textContent = "Starting microphone… your browser may ask for permission.";
+    startVoiceListening();
+  });
 }
 
 function setStatus(element, text, state) {
@@ -89,6 +233,15 @@ function addMessage(role, text) {
   bubble.textContent = text;
 
   body.append(meta, bubble);
+  if (role === "assistant" && "speechSynthesis" in window) {
+    const speakButton = document.createElement("button");
+    speakButton.type = "button";
+    speakButton.className = "message-speak";
+    speakButton.textContent = "🔊 Listen";
+    speakButton.setAttribute("aria-label", "Read this answer aloud");
+    speakButton.addEventListener("click", () => speakText(text));
+    body.append(speakButton);
+  }
   row.append(avatar, body);
   messagesPanel.append(row);
   messageScroll.scrollTop = messageScroll.scrollHeight;
@@ -222,6 +375,7 @@ async function sendMessage(message) {
     });
     typingRow.remove();
     addMessage("assistant", result.answer);
+    if (voiceModeActive) speakText(result.answer, true);
     await loadHistory();
   } catch (error) {
     typingRow.remove();
@@ -263,6 +417,7 @@ document.querySelectorAll("[data-prompt]").forEach((button) => {
 });
 
 showWelcome();
+setupVoiceChat();
 checkHealth();
 loadHistory();
 setInterval(checkHealth, 30000);
