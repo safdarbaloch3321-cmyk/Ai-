@@ -1,15 +1,15 @@
-# Bloch AI — Multilingual ICT Chatbot
+# Baloch AI — Multilingual ICT Chatbot
 
-Bloch AI is a web-based general-purpose chatbot for an ICT project. It understands Urdu script, Roman Urdu and English, and can automatically mirror the language used by the visitor.
+Baloch AI is a web-based general-purpose chatbot for an ICT project. It understands Urdu script, Roman Urdu and English, and can automatically mirror the language used by the visitor.
 
 ## Features
 
 - Multilingual chat: Urdu, Roman Urdu and English.
-- Fully automatic language detection on every message. No language selector is needed; Bloch AI mirrors Urdu script, Roman Urdu, English and other supported languages.
+- Fully automatic language detection on every message. No language selector is needed; Baloch AI mirrors Urdu script, Roman Urdu, English and other supported languages.
 - Multi-turn conversations with saved chat history.
-- Voice chat: record a short spoken message, let Gemini identify the language and transcribe it, then hear Bloch AI read its answer aloud.
+- Voice chat: record a short spoken message, let Gemini identify the language and transcribe it, then hear Baloch AI read its answer aloud.
 - Individual assistant replies can also be read aloud with the Listen control.
-- When asked who created it, Bloch AI identifies Safdar Baloch as its creator.
+- When asked who created it, Baloch AI identifies Safdar Baloch as its creator.
 - MongoDB persistence on Railway.
 - Responsive desktop and mobile interface.
 - API key kept on the server in Railway environment variables.
@@ -17,14 +17,14 @@ Bloch AI is a web-based general-purpose chatbot for an ICT project. It understan
 
 ## Using voice chat
 
-1. Open Bloch AI over its Railway HTTPS address.
-2. Select **Talk to Bloch AI** and allow microphone access in the browser.
+1. Open Baloch AI over its Railway HTTPS address.
+2. Select **Talk to Baloch AI** and allow microphone access in the browser.
 3. Speak naturally, then select **Send voice**. A recording is also sent automatically when the 15-second recording limit is reached.
-4. Bloch AI transcribes the spoken request, replies in the detected language and reads the answer aloud.
+4. Baloch AI transcribes the spoken request, replies in the detected language and reads the answer aloud.
 5. Voice chat begins listening for the next turn after the reply. Select **Stop listening** to end the session.
 6. Use **Listen** under any assistant reply to hear it again.
 
-Voice recordings are sent to the Gemini API for processing. Bloch AI stores the recognized transcript and assistant reply in MongoDB, not the original recording. Spoken playback uses voices available in the browser/operating system; availability and Urdu pronunciation can vary by device.
+Voice recordings are sent to the Gemini API for processing. Baloch AI stores the recognized transcript and assistant reply in MongoDB, not the original recording. Spoken playback uses voices available in the browser/operating system; availability and Urdu pronunciation can vary by device.
 
 ## Technology
 
@@ -52,7 +52,7 @@ The app is designed to run from this folder as the service root directory.
 Add these variables to the app service:
 
 - GEMINI_API_KEY — your private Gemini API key.
-- GEMINI_MODEL — optional; defaults to gemini-3.5-flash-lite. Bloch AI retries temporary failures and falls back to gemini-3.8-flash.
+- GEMINI_MODEL — optional; defaults to gemini-3.5-flash-lite. Baloch AI retries temporary failures and falls back to gemini-3.8-flash.
 - MONGODB_URI — use the MongoDB service's private connection URL, with the database name and admin authentication source appended.
 
 Example variable reference, assuming the database service is named MongoDB:
