@@ -177,7 +177,7 @@ async function generateGeminiAnswer(contents, audioMode = false) {
               ...(audioMode ? { responseMimeType: "application/json" } : {})
             }
           }),
-          signal: AbortSignal.timeout(12000)
+          signal: AbortSignal.timeout(30000)
         });
 
         const payload = await upstream.json().catch(() => ({}));
