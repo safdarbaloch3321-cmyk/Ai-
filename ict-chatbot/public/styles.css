@@ -140,31 +140,38 @@ kbd { padding: 2px 4px; border: 1px solid rgba(155,170,195,.17); border-radius: 
 }
 
 .voice-button {
-  min-height: 34px;
+  min-height: 42px;
+  min-width: 142px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 0 12px;
-  border: 1px solid rgba(128, 145, 188, .24);
-  border-radius: 9px;
-  color: #c7d3e6;
-  background: rgba(255,255,255,.035);
-  font-size: 10px;
-  font-weight: 750;
+  gap: 9px;
+  padding: 0 15px;
+  border: 1px solid rgba(157, 145, 255, .58);
+  border-radius: 11px;
+  color: #fff;
+  background: linear-gradient(110deg, #7669ed, #4d91dc);
+  font-size: 12px;
+  font-weight: 800;
   white-space: nowrap;
   cursor: pointer;
-  transition: background .2s ease, border-color .2s ease, transform .2s ease;
+  box-shadow: 0 6px 18px rgba(99, 101, 220, .24);
+  transition: background .2s ease, border-color .2s ease, transform .2s ease, box-shadow .2s ease;
 }
-.voice-button:hover { border-color: rgba(151, 139, 255, .55); background: rgba(130, 119, 255, .10); }
+.voice-button:hover {
+  border-color: rgba(190, 181, 255, .9);
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(99, 101, 220, .32);
+}
 .voice-button.active {
-  border-color: rgba(89, 211, 174, .55);
-  color: #a5f0d3;
-  background: rgba(59, 190, 145, .13);
-  box-shadow: 0 0 18px rgba(59, 190, 145, .08);
+  border-color: rgba(89, 211, 174, .7);
+  color: #fff;
+  background: linear-gradient(110deg, #178d73, #247d9b);
+  box-shadow: 0 0 20px rgba(59, 190, 145, .18);
 }
 .voice-button:disabled { opacity: .45; cursor: not-allowed; }
-.voice-button-icon { font-size: 14px; line-height: 1; }
+.voice-button-icon { font-size: 20px; line-height: 1; }
 .voice-status {
   min-height: 15px;
   margin-top: 8px;
@@ -189,7 +196,7 @@ kbd { padding: 2px 4px; border: 1px solid rgba(155,170,195,.17); border-radius: 
 @media (max-width: 680px) {
   .composer-bottom { flex-wrap: wrap; }
   .composer-hint { width: 100%; }
-  .voice-button { flex: 1; }
+  .voice-button { flex: 1; min-width: 135px; }
 }
 
 .voice-send-button {
