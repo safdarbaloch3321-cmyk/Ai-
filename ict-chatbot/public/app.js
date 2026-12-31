@@ -10,7 +10,6 @@ const sendButton = $("#send-button");
 const historyList = $("#history-list");
 const aiStatus = $("#ai-status");
 const dbStatus = $("#db-status");
-const languageSelect = $("#language-select");
 const toast = $("#toast");
 const sidebar = $("#sidebar");
 
@@ -218,8 +217,7 @@ async function sendMessage(message) {
       body: JSON.stringify({
         clientKey,
         conversationId,
-        message: message.trim(),
-        replyLanguage: languageSelect.value
+        message: message.trim()
       })
     });
     typingRow.remove();
