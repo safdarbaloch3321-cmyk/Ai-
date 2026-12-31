@@ -79,9 +79,13 @@
             <textarea id="message-input" rows="1" maxlength="5000" placeholder="Message Nova AI..." autocomplete="off"></textarea>
             <div class="composer-bottom">
               <span class="composer-hint"><kbd>Enter</kbd> to send · <kbd>Shift + Enter</kbd> for a new line</span>
+              <button class="voice-button" id="voice-button" type="button" aria-pressed="false" title="Start hands-free voice chat">
+                <span class="voice-button-icon" aria-hidden="true">🎙</span><span id="voice-button-label">Voice chat</span>
+              </button>
               <button class="send-button" id="send-button" type="submit" aria-label="Send message"><span>Send</span><span class="send-arrow">↑</span></button>
             </div>
           </form>
+          <div class="voice-status" id="voice-status" aria-live="polite">Voice chat is ready. Tap the microphone to speak and hear Nova AI reply.</div>
           <div class="disclaimer">Nova AI can make mistakes. Check important information with reliable sources.</div>
         </div>
       </section>
