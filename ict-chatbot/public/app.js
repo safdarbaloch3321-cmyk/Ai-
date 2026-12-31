@@ -624,3 +624,39 @@ document.getElementById("launch-start")?.addEventListener("click", () => enterBa
 document.querySelectorAll("[data-splash-page]").forEach(button => {
   button.addEventListener("click", () => enterBalochAI(button.dataset.splashPage));
 });
+
+/* Let the mascot notice the pointer and gently turn its head/eyes. */
+(() => {
+  const mascot = document.getElementById("launch-mascot");
+  const robot = mascot?.querySelector(".launch-robot");
+  const pupils = mascot?.querySelectorAll(".robot-pupil");
+  if (!mascot || !robot) return;
+  let frame = 0, tx = 0, ty = 0;
+  const move = event => {
+    const rect = mascot.getBoundingClientRect();
+    const x = (event.clientX - (rect.left + rect.width / 2)) / Math.max(1, rect.width / 2);
+    const y = (event.clientY - (rect.top + rect.height / 2)) / Math.max(1, rect.height / 2);
+    tx = Math.max(-1, Math.min(1, x)); ty = Math.max(-1, Math.min(1, y));
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      robot.style.transform = `rotateY(${tx * 13}deg) rotateX(${-ty * 8}deg) translate3d(${tx * 5}px,${ty * 3}px,12px)`;
+      pupils?.forEach(pupil => {
+        const baseX = pupil.dataset.pupil === "left" ? 148 : 218;
+        pupil.setAttribute("cx", String(baseX + tx * 5));
+        pupil.setAttribute("cy", String(151 + ty * 4));
+      });
+    });
+  };
+  const reset = () => {
+    tx = 0; ty = 0;
+    robot.style.transform = "";
+    pupils?.forEach(pupil => {
+      pupil.setAttribute("cx", pupil.dataset.pupil === "left" ? "148" : "218");
+      pupil.setAttribute("cy", "151");
+    });
+  };
+  window.addEventListener("pointermove", move, {passive:true});
+  mascot.addEventListener("pointerleave", reset);
+  window.addEventListener("blur", reset);
+})();
