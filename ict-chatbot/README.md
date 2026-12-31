@@ -7,6 +7,9 @@ Nova AI is a web-based general-purpose chatbot for an ICT project. It understand
 - Multilingual chat: Urdu, Roman Urdu and English.
 - Fully automatic language detection on every message. No language selector is needed; Nova AI mirrors Urdu script, Roman Urdu, English and other supported languages.
 - Multi-turn conversations with saved chat history.
+- Voice chat: record a short spoken message, let Gemini identify the language and transcribe it, then hear Nova AI read its answer aloud.
+- Individual assistant replies can also be read aloud with the Listen control.
+- When asked who created it, Nova AI identifies Safdar Baloch as its creator.
 - MongoDB persistence on Railway.
 - Responsive desktop and mobile interface.
 - API key kept on the server in Railway environment variables.
@@ -50,6 +53,8 @@ Keep MongoDB and the app service in the same Railway project so the private netw
 ## Important notes
 
 - The app answers general questions using the connected model. No AI system can guarantee a correct answer to every possible question.
+- Voice chat requires a modern browser that supports microphone recording and speech synthesis. The browser will ask for microphone permission.
+- Voice messages are sent to the Gemini API for understanding and transcription. The app saves the recognized transcript and the assistant reply in MongoDB; it does not save the original audio recording.
 - Live web search is not included in this version, so do not treat it as a live-news or real-time research service.
 - Conversation history is stored in MongoDB and associated with a random browser-session ID. This is a classroom demo, not a full user-account or multi-tenant production system.
 - Do not enter passwords, API keys, financial details or other sensitive personal information into the public demo.
