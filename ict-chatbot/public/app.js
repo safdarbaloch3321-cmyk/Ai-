@@ -10,6 +10,7 @@ const sendButton = $("#send-button");
 const historyList = $("#history-list");
 const aiStatus = $("#ai-status");
 const dbStatus = $("#db-status");
+const dashAi = $("#dash-ai"), dashDb = $("#dash-db"), dashAiNote = $("#dash-ai-note"), dashDbNote = $("#dash-db-note"), dashVoice = $("#dash-voice");
 const toast = $("#toast");
 const sidebar = $("#sidebar");
 const voiceButton = $("#voice-button");
@@ -69,6 +70,7 @@ function stopVoiceMode() {
   voiceButtonLabel.textContent = "Talk to Baloch AI";
   voiceSendButton.hidden = true;
   voiceStatus.textContent = "Voice chat is off.";
+  if (dashVoice) dashVoice.textContent = "Stopped";
 }
 
 function audioBlobToBase64(blob) {
@@ -259,6 +261,7 @@ async function startVoiceMode() {
     voiceButton.setAttribute("aria-pressed", "true");
     voiceButtonLabel.textContent = "Stop listening";
     voiceStatus.textContent = "Voice chat is on.";
+    if (dashVoice) dashVoice.textContent = "Active";
     startVoiceRecording();
   } catch (error) {
     voiceStream = null;
@@ -299,9 +302,13 @@ async function checkHealth() {
     const health = await request("/api/health");
     setStatus(aiStatus, health.aiConfigured ? "AI ready" : "AI setup needed", health.aiConfigured ? "ok" : "warn");
     setStatus(dbStatus, health.database === "connected" ? "MongoDB connected" : "Database offline", health.database === "connected" ? "ok" : "bad");
+    if (dashAi) { dashAi.textContent = health.aiConfigured ? "Online" : "Setup needed"; dashAiNote.textContent = health.aiConfigured ? "AI provider is configured" : "API key needs configuration"; }
+    if (dashDb) { dashDb.textContent = health.database === "connected" ? "Connected" : "Offline"; dashDbNote.textContent = health.database === "connected" ? "Conversation storage is ready" : "Saved chats may be unavailable"; }
   } catch (_error) {
     setStatus(aiStatus, "Server unavailable", "bad");
     setStatus(dbStatus, "Database unknown", "warn");
+    if (dashAi) { dashAi.textContent = "Unavailable"; dashAiNote.textContent = "Could not check app server"; }
+    if (dashDb) { dashDb.textContent = "Unknown"; dashDbNote.textContent = "Could not check database"; }
   }
 }
 
@@ -483,7 +490,7 @@ async function sendMessage(message, audioPayload = null) {
       const userBubble = userRow.querySelector(".message-bubble");
       if (userBubble) userBubble.textContent = result.transcript;
     }
-    addMessage("assistant", result.answer);
+    if (audioPayload && result.transcript) {\n      const spoken = result.transcript.toLowerCase().trim().replace(/[.!?،۔]+$/g, "");\n      const stopWords = /^(stop|stop listening|turn off|band karo|band kar do|bas|ruk jao|رک جاؤ|بند کرو|بند کر دو|خاموش ہو جاؤ)$/i;\n      const startWords = /^(start|start listening|resume|shuru|shuru karo|dobara shuru|چالو کرو|شروع کرو|دوبارہ شروع کرو)$/i;\n      if (stopWords.test(spoken)) {\n        const bubble = userRow.querySelector(".message-bubble"); if (bubble) bubble.textContent = result.transcript;\n        addMessage("assistant", "Voice mode stopped. You can start it again whenever you are ready.");\n        stopVoiceMode(); await loadHistory(); return;\n      }\n      if (startWords.test(spoken)) {\n        const bubble = userRow.querySelector(".message-bubble"); if (bubble) bubble.textContent = result.transcript;\n        addMessage("assistant", "Voice mode is on. Go ahead and speak.");\n        voiceStatus.textContent = "Listening again…"; await loadHistory(); return;\n      }\n    }\n    addMessage("assistant", result.answer);
     if (voiceModeActive) speakText(result.answer);
     await loadHistory();
   } catch (error) {
@@ -534,4 +541,4 @@ showWelcome();
 setupVoiceChat();
 checkHealth();
 loadHistory();
-setInterval(checkHealth, 30000);
+setInterval(checkHealth, 30000);\nconst pageTitles = { overview: "Overview", dashboard: "Dashboard", chat: "AI Chat" };\nfunction showPage(name) { const page = pageTitles[name] ? name : "overview"; document.querySelectorAll(".page-view").forEach(v => v.classList.toggle("active", v.id === "page-" + page)); document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.page === page)); const title = document.querySelector("#page-title"); if (title) title.textContent = pageTitles[page]; sidebar.classList.remove("open"); if (page === "chat") setTimeout(() => input.focus(), 80); }\ndocument.querySelectorAll("[data-page]").forEach(b => b.addEventListener("click", () => showPage(b.dataset.page)));\ndocument.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => showPage(b.dataset.go)));\ndocument.querySelector(".brand")?.addEventListener("click", e => { e.preventDefault(); showPage("overview"); });\n
