@@ -128,7 +128,7 @@ const systemInstruction = [
   "If the latest message is written in Urdu script, reply naturally in Urdu script. If it is Roman Urdu written with the Latin alphabet, reply in Roman Urdu with the Latin alphabet. If it is English, reply in English. For mixed-language messages, use the dominant language and its script. For other languages, respond in that same language whenever possible.",
   "Decide the reply language again for every new message. The latest user message takes priority over the previous conversation language; do not keep replying in an older language when the user switches.",
   "Give useful, well-structured explanations. For learning questions, explain concepts step by step with examples suited to the learner's level.",
-  "Be honest about uncertainty. Never invent sources, statistics or current events, and never claim to have browsed the live internet. Your built-in knowledge may not include recent developments.",
+  "Use the built-in Google Search tool whenever a question needs current or changing information, including today’s news, weather, events, public facts, technology updates, prices, schedules, and recent developments. For stable general knowledge, answer directly. Never pretend you searched if no search results were returned. Clearly distinguish confirmed facts from uncertainty.",
   "Do not claim to perform actions outside this chat. Protect private information and never request passwords, API keys or other secrets.",
   "Follow safety requirements. Do not provide instructions that enable harm, dangerous activity or wrongdoing. For high-stakes topics, provide cautious general information."
 ].join(" ");
@@ -153,6 +153,8 @@ async function generateGeminiAnswer(contents, audioMode = false) {
           encodeURIComponent(model) +
           ":generateContent";
 
+        const currentDateTime = new Intl.DateTimeFormat("en-PK", { timeZone: "Asia/Karachi", dateStyle: "full", timeStyle: "long" }).format(new Date());
+        const liveContext = "\nCurrent date and time in Pakistan (Asia/Karachi): " + currentDateTime + ". Use this as the authoritative answer for questions about today’s date or current local time.";
         const upstream = await fetch(endpoint, {
           method: "POST",
           headers: {
@@ -163,11 +165,12 @@ async function generateGeminiAnswer(contents, audioMode = false) {
             systemInstruction: {
               parts: [{
                 text: audioMode
-                  ? systemInstruction + " For the latest audio message, identify the spoken words and language. Reply in the same language and writing style as the speaker. Return only a valid JSON object with exactly two string properties: transcript (a faithful transcription of the user's speech in its natural script) and reply (your helpful answer to the spoken request). Do not wrap the JSON in Markdown."
-                  : systemInstruction
+                  ? systemInstruction + liveContext + " For the latest audio message, identify the spoken words and language. Reply in the same language and writing style as the speaker. Return only a valid JSON object with exactly two string properties: transcript (a faithful transcription of the user's speech in its natural script) and reply (your helpful answer to the spoken request). Do not wrap the JSON in Markdown."
+                  : systemInstruction + liveContext
               }]
             },
             contents,
+            tools: [{ google_search: {} }],
             generationConfig: {
               temperature: 0.7,
               maxOutputTokens: audioMode ? 1400 : 1000,
@@ -187,7 +190,14 @@ async function generateGeminiAnswer(contents, audioMode = false) {
 
           if (answer) {
             console.log("Gemini reply succeeded using model:", model);
-            return { answer, model };
+            const grounding = payload.candidates?.[0]?.groundingMetadata || {};
+            const sources = (grounding.groundingChunks || [])
+              .map((chunk) => chunk.web)
+              .filter((web) => web && typeof web.uri === "string" && web.uri.startsWith("http"))
+              .map((web) => ({ title: String(web.title || "Web source").slice(0, 180), url: web.uri }))
+              .filter((source, index, all) => all.findIndex((item) => item.url === source.url) === index)
+              .slice(0, 6);
+            return { answer, model, sources };
           }
 
           lastStatus = 502;
@@ -319,6 +329,12 @@ app.post("/api/chat", requireDatabase, async (req, res, next) => {
         return res.status(502).json({ error: "Baloch AI could not understand that recording. Please try speaking a little more clearly." });
       }
       savedUserMessage = transcript || "Voice message";
+    }
+
+    if (aiResult.sources?.length) {
+      answer += "\n\nSources (Google Search):\n" + aiResult.sources
+        .map((source, index) => (index + 1) + ". " + source.title + " — " + source.url)
+        .join("\n");
     }
 
     conversation.messages.push(
