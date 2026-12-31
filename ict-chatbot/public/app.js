@@ -66,7 +66,7 @@ function stopVoiceMode() {
   isSpeaking = false;
   voiceButton.classList.remove("active");
   voiceButton.setAttribute("aria-pressed", "false");
-  voiceButtonLabel.textContent = "Talk to Nova";
+  voiceButtonLabel.textContent = "Talk to Bloch AI";
   voiceSendButton.hidden = true;
   voiceStatus.textContent = "Voice chat is off.";
 }
@@ -148,7 +148,7 @@ function startVoiceRecording() {
       }
 
       try {
-        voiceStatus.textContent = "Nova AI is understanding your voice message…";
+        voiceStatus.textContent = "Bloch AI is understanding your voice message…";
         const audioBase64 = await audioBlobToBase64(blob);
         await sendMessage("", {
           audioBase64,
@@ -212,7 +212,7 @@ function speakText(text) {
 
   isSpeaking = true;
   utterance.onstart = () => {
-    if (voiceModeActive) voiceStatus.textContent = "Nova AI is speaking…";
+    if (voiceModeActive) voiceStatus.textContent = "Bloch AI is speaking…";
   };
   utterance.onend = () => {
     isSpeaking = false;
@@ -263,7 +263,7 @@ async function startVoiceMode() {
   } catch (error) {
     voiceStream = null;
     voiceStatus.textContent = "Microphone access was blocked or unavailable. Allow microphone permission and try again.";
-    showToast("Nova AI needs microphone permission for voice chat.");
+    showToast("Bloch AI needs microphone permission for voice chat.");
   }
 }
 
@@ -325,7 +325,7 @@ function addMessage(role, text) {
 
   const meta = document.createElement("div");
   meta.className = "message-meta";
-  meta.textContent = role === "user" ? "YOU" : "NOVA AI";
+  meta.textContent = role === "user" ? "YOU" : "BLOCH AI";
 
   const bubble = document.createElement("div");
   bubble.className = "message-bubble";
@@ -348,7 +348,7 @@ function addMessage(role, text) {
 }
 
 function addTyping() {
-  const row = addMessage("assistant", "Nova is thinking");
+  const row = addMessage("assistant", "Bloch AI is thinking");
   row.classList.add("typing");
   const bubble = row.querySelector(".message-bubble");
   const dots = document.createElement("span");
