@@ -87,6 +87,7 @@ function audioBlobToBase64(blob) {
 
 function normalizeAudioMimeType(mimeType) {
   const value = (mimeType || "").toLowerCase();
+  if (value.includes("webm")) return "audio/webm";
   if (value.includes("ogg")) return "audio/ogg";
   if (value.includes("mp4") || value.includes("m4a")) return "audio/mp4";
   if (value.includes("mpeg") || value.includes("mp3")) return "audio/mpeg";
