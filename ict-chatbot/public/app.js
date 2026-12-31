@@ -449,6 +449,7 @@ async function deleteConversation(conversationId) {
 }
 
 function startNewConversation() {
+  if (typeof showPage === "function") showPage("chat");
   activeConversation = makeId();
   showWelcome();
   input.value = "";
