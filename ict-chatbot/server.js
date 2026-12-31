@@ -183,7 +183,7 @@ app.post("/api/chat", requireDatabase, async (req, res, next) => {
         contents,
         generationConfig: { temperature: 0.7, maxOutputTokens: 1800 }
       }),
-      signal: AbortSignal.timeout(50000)
+      signal: AbortSignal.timeout(75000)
     });
 
     if (!upstream.ok) {
