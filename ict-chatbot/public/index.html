@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#0b1220">
   <meta name="description" content="Baloch AI — a multilingual assistant for Urdu, Roman Urdu and English.">
   <title>Baloch AI | Intelligent Workspace</title>
-  <link rel="stylesheet" href="/styles.css?v=launch6">
-  <script src="/app.js?v=launch6" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=motion7">
+  <script src="/app.js?v=motion7" defer></script>
 </head>
 <body>
   <section class="launch-screen" id="launch-screen" aria-label="Baloch AI welcome screen">
@@ -25,7 +25,7 @@
       <span class="launch-nav-glow" aria-hidden="true">✦</span>
     </header>
     <main class="launch-main">
-      <div class="launch-mascot-wrap" aria-hidden="true">
+      <div class="launch-mascot-wrap" id="launch-mascot" aria-hidden="true">
         <div class="launch-globe"></div><div class="launch-orbit launch-orbit-one"></div><div class="launch-orbit launch-orbit-two"></div>
         <div class="launch-platform"></div>
         <svg class="launch-robot" viewBox="0 0 360 390" role="img" aria-label="Friendly futuristic robot mascot">
@@ -35,11 +35,10 @@
           <path d="M150 267 Q180 238 210 267" fill="none" stroke="#20e7ff" stroke-width="8" stroke-linecap="round"/>
           <rect x="55" y="72" width="250" height="190" rx="76" fill="url(#robotShell)" stroke="#69eaff" stroke-width="7"/>
           <rect x="79" y="99" width="202" height="138" rx="58" fill="#071a3d" stroke="#b9efff" stroke-width="4"/>
-          <path d="M126 158 Q145 130 163 158 M200 158 Q219 130 237 158" fill="none" stroke="#30eaff" stroke-width="11" stroke-linecap="round"/>
+          <g class="robot-eyes"><ellipse cx="145" cy="151" rx="13" ry="18" fill="#21eaff"/><ellipse cx="215" cy="151" rx="13" ry="18" fill="#21eaff"/><circle class="robot-pupil" data-pupil="left" cx="148" cy="151" r="6" fill="#071a3d"/><circle class="robot-pupil" data-pupil="right" cx="218" cy="151" r="6" fill="#071a3d"/><circle cx="141" cy="144" r="4" fill="#fff"/><circle cx="211" cy="144" r="4" fill="#fff"/></g>
           <path d="M155 191 Q180 211 205 191" fill="none" stroke="#30eaff" stroke-width="8" stroke-linecap="round"/>
           <rect x="28" y="124" width="45" height="83" rx="20" fill="url(#robotBlue)" stroke="#a5f4ff" stroke-width="5"/><rect x="287" y="124" width="45" height="83" rx="20" fill="url(#robotBlue)" stroke="#a5f4ff" stroke-width="5"/>
-          <path d="M246 290 Q293 248 317 208 Q330 190 342 204 Q352 217 338 238 L292 307" fill="none" stroke="url(#robotShell)" stroke-width="28" stroke-linecap="round"/>
-          <path d="M319 203 Q340 174 351 191 Q359 202 345 217 L329 230" fill="none" stroke="#e7faff" stroke-width="13" stroke-linecap="round"/>
+          <g class="robot-wave-arm"><path d="M246 290 Q293 248 317 208 Q330 190 342 204 Q352 217 338 238 L292 307" fill="none" stroke="url(#robotShell)" stroke-width="28" stroke-linecap="round"/><path d="M319 203 Q340 174 351 191 Q359 202 345 217 L329 230" fill="none" stroke="#e7faff" stroke-width="13" stroke-linecap="round"/><path d="M342 204 Q353 179 361 187 Q369 196 357 213" fill="none" stroke="#e7faff" stroke-width="10" stroke-linecap="round"/></g>
           <circle cx="180" cy="310" r="26" fill="#081b43" stroke="#54e8ff" stroke-width="4"/><text x="180" y="320" text-anchor="middle" font-size="29" font-weight="900" fill="#7cefff">B</text>
         </svg>
       </div>
