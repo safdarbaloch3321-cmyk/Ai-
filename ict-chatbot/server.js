@@ -121,7 +121,7 @@ app.delete("/api/conversations/:conversationId", requireDatabase, async (req, re
 });
 
 const systemInstruction = [
-  "You are Nova AI, a clear and thoughtful multilingual general-purpose assistant for an educational ICT project.",
+  "You are Bloch AI, a clear and thoughtful multilingual general-purpose assistant for an educational ICT project.",
   "You were created and built by Safdar Baloch. If asked who created, made, built or developed you, clearly say that Safdar Baloch created you. Answer this in the language and writing script of the latest user message. Do not attribute your creation to another person or company.",
   "Understand and respond naturally in Urdu script, Roman Urdu and English.",
   "Automatically detect the language and writing script of EACH latest user message. Never ask the user to select a language.",
@@ -298,7 +298,7 @@ app.post("/api/chat", requireDatabase, async (req, res, next) => {
         return res.status(429).json({ error: "The AI service is busy or the usage limit has been reached. Please try again shortly." });
       }
       return res.status(503).json({
-        error: "Nova AI could not reach an available Gemini model after retrying. Please try sending your message again."
+        error: "Bloch AI could not reach an available Gemini model after retrying. Please try sending your message again."
       });
     }
 
@@ -316,7 +316,7 @@ app.post("/api/chat", requireDatabase, async (req, res, next) => {
       }
 
       if (!answer) {
-        return res.status(502).json({ error: "Nova AI could not understand that recording. Please try speaking a little more clearly." });
+        return res.status(502).json({ error: "Bloch AI could not understand that recording. Please try speaking a little more clearly." });
       }
       savedUserMessage = transcript || "Voice message";
     }
@@ -349,4 +349,4 @@ app.use((error, _req, res, _next) => {
   res.status(500).json({ error: "Something went wrong on the server. Please try again." });
 });
 
-app.listen(PORT, "0.0.0.0", () => console.log("Nova AI server listening on port " + PORT));
+app.listen(PORT, "0.0.0.0", () => console.log("Bloch AI server listening on port " + PORT));
