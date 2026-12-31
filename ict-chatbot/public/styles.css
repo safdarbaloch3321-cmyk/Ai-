@@ -276,3 +276,14 @@ kbd { padding: 2px 4px; border: 1px solid rgba(155,170,195,.17); border-radius: 
 @media(max-width:1100px){.launch-nav{padding:0 15px}.launch-nav nav button{padding:10px}.launch-nav nav button span{display:none}.launch-main{grid-template-columns:.7fr 1.3fr;padding-left:3vw;padding-right:3vw}.launch-mascot-wrap{min-height:430px}.launch-features{grid-template-columns:repeat(3,1fr)}.launch-features div{min-height:90px}}
 @media(max-width:700px){.launch-nav{margin:8px 8px 0;min-height:62px;padding:0 10px;border-radius:18px}.launch-brand{font-size:15px;gap:7px}.launch-brand-mark{width:38px;height:38px;font-size:25px}.launch-nav nav{gap:3px}.launch-nav nav button{padding:9px 10px;font-size:11px}.launch-nav nav button:nth-child(n+4){display:none}.launch-nav-glow{display:none}.launch-main{min-height:auto;padding:20px 16px 18px;grid-template-columns:1fr;gap:0}.launch-mascot-wrap{min-height:260px;max-height:280px}.launch-globe{width:250px}.launch-robot{width:235px;max-height:260px}.launch-platform{bottom:10px;width:80%}.launch-orbit{width:90%;height:90px}.launch-orbit-two{height:130px}.launch-copy h1{font-size:52px}.launch-kicker{font-size:9px;letter-spacing:2.4px}.launch-tagline{font-size:14px;letter-spacing:1px}.launch-features{grid-template-columns:repeat(2,1fr);gap:7px;margin:16px 0}.launch-features div{min-height:85px}.launch-features div:last-child{display:none}.launch-features strong{font-size:10px}.launch-start{min-height:56px;min-width:240px;font-size:20px}.launch-status{margin:0 10px 10px;padding:10px;flex-wrap:wrap;justify-content:center;font-size:9px}.launch-status span{white-space:normal}}
 @media(prefers-reduced-motion:reduce){.launch-robot{animation:none}}
+
+/* Responsive 3D mascot: layered depth, gaze tracking and a friendly wave */
+.launch-mascot-wrap{perspective:1000px;transform-style:preserve-3d}
+.launch-robot{transform-style:preserve-3d;will-change:transform;transition:filter .25s ease;filter:drop-shadow(0 22px 18px #0008) drop-shadow(0 0 22px #19bfff77)}
+.launch-robot .robot-wave-arm{transform-box:view-box;transform-origin:278px 287px;animation:robot-wave 2.8s ease-in-out infinite;filter:drop-shadow(4px 8px 5px #00102c99)}
+@keyframes robot-wave{0%,100%{transform:rotate(0deg)}12%,32%{transform:rotate(-24deg)}22%,42%{transform:rotate(13deg)}55%{transform:rotate(-10deg)}}
+.launch-robot .robot-eyes{filter:drop-shadow(0 0 7px #21eaff)}
+.launch-robot .robot-pupil{transition:cx .09s linear,cy .09s linear}
+.launch-robot:after{content:""}
+.launch-mascot-wrap:after{content:"";position:absolute;z-index:0;bottom:65px;width:58%;height:22px;border-radius:50%;background:#00aaff66;filter:blur(17px);pointer-events:none}
+@media(prefers-reduced-motion:reduce){.launch-robot .robot-wave-arm{animation:none}}
