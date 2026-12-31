@@ -296,3 +296,17 @@ kbd { padding: 2px 4px; border: 1px solid rgba(155,170,195,.17); border-radius: 
 .launch-mascot-space{min-height:510px;}
 @media(max-width:1100px){.launch-mascot-space{min-height:430px;}}
 @media(max-width:700px){.launch-mascot-space{display:none;}}
+
+
+/* Empty orbital artwork area — decorative only, no image or mascot */
+.launch-mascot-space{position:relative;display:grid;place-items:center;isolation:isolate;overflow:visible}
+.launch-mascot-space:before{content:"";position:absolute;width:min(39vw,490px);aspect-ratio:1;border-radius:50%;border:1px solid rgba(64,157,255,.38);background:radial-gradient(circle at 34% 28%,rgba(26,111,211,.58),rgba(13,53,125,.48) 48%,rgba(6,25,74,.18) 72%,transparent 73%);box-shadow:inset 0 0 65px rgba(15,130,255,.24),0 0 65px rgba(0,115,255,.16)}
+.launch-mascot-space:after{content:"";position:absolute;width:min(33vw,415px);height:125px;border:1px solid rgba(68,167,255,.2);border-radius:50%;transform:rotate(-7deg);box-shadow:0 0 22px rgba(0,153,255,.08)}
+.empty-orbit{position:absolute;z-index:1;display:block;width:min(34vw,425px);height:145px;border:0;border-top:3px solid #20d8ff;border-radius:50%;filter:drop-shadow(0 0 7px rgba(0,201,255,.6))}
+.empty-orbit.orbit-one{transform:translate(-1%, -5%) rotate(-18deg)}
+.empty-orbit.orbit-two{height:190px;border-top-color:#21bfff;transform:translate(0, 0) rotate(28deg);opacity:.75}
+.empty-orbit.orbit-three{height:160px;border-top-color:#754dff;transform:translate(0, 22%) rotate(-20deg);opacity:.9}
+.empty-orbit-ring{position:absolute;z-index:1;width:min(31vw,385px);height:105px;border:1px dashed rgba(76,174,255,.22);border-radius:50%;transform:rotate(-8deg)}
+.empty-orbit-base{position:absolute;z-index:0;bottom:12px;width:min(34vw,430px);height:48px;border-top:3px solid #0ebeff;border-radius:50%;filter:drop-shadow(0 0 10px #058fff);opacity:.85}
+@media(max-width:1100px){.launch-mascot-space:before{width:min(42vw,390px)}.empty-orbit{width:min(39vw,350px)}.empty-orbit-base{width:min(40vw,360px)}}
+@media(max-width:700px){.launch-mascot-space{display:grid;min-height:220px;height:220px}.launch-mascot-space:before{width:205px}.launch-mascot-space:after{width:175px;height:70px}.empty-orbit{width:185px;height:75px}.empty-orbit.orbit-two{height:100px}.empty-orbit.orbit-three{height:90px}.empty-orbit-ring{width:165px;height:60px}.empty-orbit-base{width:185px;bottom:2px;height:25px}}
