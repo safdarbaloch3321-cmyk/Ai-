@@ -14,13 +14,15 @@ const toast = $("#toast");
 const sidebar = $("#sidebar");
 const voiceButton = $("#voice-button");
 const voiceButtonLabel = $("#voice-button-label");
+const voiceSendButton = $("#voice-send-button");
 const voiceStatus = $("#voice-status");
-const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
-let recognition = null;
 let voiceModeActive = false;
-let recognitionRunning = false;
+let voiceStream = null;
+let voiceRecorder = null;
+let voiceChunks = [];
+let voiceRecordingTimer = null;
+let discardVoiceRecording = false;
 let isSpeaking = false;
-let voiceRestartTimer = null;
 
 function makeId() {
   if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
@@ -46,139 +48,235 @@ function showToast(message) {
   toastTimer = setTimeout(() => toast.classList.remove("show"), 3200);
 }
 
-function stopVoiceMode(showMessage = true) {
+function stopVoiceMode() {
   voiceModeActive = false;
-  clearTimeout(voiceRestartTimer);
-  if (recognition && recognitionRunning) {
-    try { recognition.stop(); } catch (_error) { /* Recognition may already be stopped. */ }
+  clearTimeout(voiceRecordingTimer);
+
+  if (voiceRecorder && voiceRecorder.state !== "inactive") {
+    discardVoiceRecording = true;
+    try { voiceRecorder.stop(); } catch (_error) { /* Recorder may already be stopping. */ }
   }
+
+  if (voiceStream) {
+    voiceStream.getTracks().forEach((track) => track.stop());
+    voiceStream = null;
+  }
+
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-  recognitionRunning = false;
   isSpeaking = false;
   voiceButton.classList.remove("active");
   voiceButton.setAttribute("aria-pressed", "false");
   voiceButtonLabel.textContent = "Voice chat";
-  voiceStatus.textContent = showMessage ? "Voice chat is off." : "Voice chat stopped.";
+  voiceSendButton.hidden = true;
+  voiceStatus.textContent = "Voice chat is off.";
 }
 
-function startVoiceListening() {
-  if (!voiceModeActive || !recognition || isSending || isSpeaking || recognitionRunning) return;
-  clearTimeout(voiceRestartTimer);
+function audioBlobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("The voice recording could not be read."));
+    reader.onloadend = () => {
+      const dataUrl = String(reader.result || "");
+      const comma = dataUrl.indexOf(",");
+      if (comma < 0) return reject(new Error("The voice recording format was invalid."));
+      resolve(dataUrl.slice(comma + 1));
+    };
+    reader.readAsDataURL(blob);
+  });
+}
+
+function normalizeAudioMimeType(mimeType) {
+  const value = (mimeType || "").toLowerCase();
+  if (value.includes("ogg")) return "audio/ogg";
+  if (value.includes("mp4") || value.includes("m4a")) return "audio/mp4";
+  if (value.includes("mpeg") || value.includes("mp3")) return "audio/mpeg";
+  if (value.includes("wav")) return "audio/wav";
+  if (value.includes("aac")) return "audio/aac";
+  if (value.includes("opus")) return "audio/opus";
+  return "audio/webm";
+}
+
+function startVoiceRecording() {
+  if (!voiceModeActive || !voiceStream || isSending || isSpeaking || voiceRecorder) return;
+
   try {
-    recognition.start();
+    const mimeOptions = [
+      "audio/webm;codecs=opus",
+      "audio/webm",
+      "audio/ogg;codecs=opus",
+      "audio/mp4"
+    ];
+    const mimeType = mimeOptions.find((type) => MediaRecorder.isTypeSupported(type));
+    voiceRecorder = mimeType
+      ? new MediaRecorder(voiceStream, { mimeType })
+      : new MediaRecorder(voiceStream);
+    voiceChunks = [];
+    discardVoiceRecording = false;
+
+    voiceRecorder.ondataavailable = (event) => {
+      if (event.data && event.data.size > 0) voiceChunks.push(event.data);
+    };
+
+    voiceRecorder.onerror = () => {
+      voiceStatus.textContent = "The microphone recording stopped unexpectedly.";
+      showToast("Microphone recording failed. Please try again.");
+    };
+
+    voiceRecorder.onstop = async () => {
+      const completedRecorder = voiceRecorder;
+      voiceRecorder = null;
+      voiceSendButton.hidden = true;
+
+      if (discardVoiceRecording || !voiceModeActive) {
+        voiceChunks = [];
+        return;
+      }
+
+      const blob = new Blob(voiceChunks, { type: completedRecorder?.mimeType || "audio/webm" });
+      voiceChunks = [];
+      if (blob.size < 1000) {
+        voiceStatus.textContent = "No clear speech was recorded. Listening again…";
+        setTimeout(startVoiceRecording, 700);
+        return;
+      }
+      if (blob.size > 3500000) {
+        voiceStatus.textContent = "That recording was too long. Please send a shorter voice message.";
+        showToast("Please keep each voice message under 15 seconds.");
+        setTimeout(startVoiceRecording, 1000);
+        return;
+      }
+
+      try {
+        voiceStatus.textContent = "Nova AI is understanding your voice message…";
+        const audioBase64 = await audioBlobToBase64(blob);
+        await sendMessage("", {
+          audioBase64,
+          audioMimeType: normalizeAudioMimeType(blob.type)
+        });
+      } catch (error) {
+        voiceStatus.textContent = error.message;
+        showToast(error.message);
+        if (voiceModeActive) setTimeout(startVoiceRecording, 1000);
+      }
+    };
+
+    voiceRecorder.start();
+    voiceSendButton.hidden = false;
+    voiceStatus.textContent = "Recording… speak naturally, then tap Send voice. Max 15 seconds.";
+    voiceRecordingTimer = setTimeout(() => {
+      if (voiceRecorder && voiceRecorder.state === "recording") {
+        voiceStatus.textContent = "15-second voice recording limit reached. Sending…";
+        stopVoiceRecording(true);
+      }
+    }, 15000);
   } catch (error) {
-    if (error.name !== "InvalidStateError") {
-      voiceStatus.textContent = "Microphone could not start. Check your browser permission.";
-      showToast("Could not start the microphone. Check microphone permission.");
-    }
+    voiceStatus.textContent = "The microphone could not start. Check your microphone permission.";
+    showToast("Could not start microphone recording: " + error.message);
+    stopVoiceMode();
   }
 }
 
-function speakText(text, resumeListening = false) {
+function stopVoiceRecording(sendRecording) {
+  clearTimeout(voiceRecordingTimer);
+  if (!voiceRecorder || voiceRecorder.state === "inactive") return;
+  discardVoiceRecording = !sendRecording;
+  try {
+    voiceRecorder.stop();
+  } catch (_error) {
+    voiceRecorder = null;
+    voiceSendButton.hidden = true;
+  }
+}
+
+function speakText(text) {
   if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
-    if (resumeListening && voiceModeActive) startVoiceListening();
+    if (voiceModeActive) {
+      voiceStatus.textContent = "Text-to-speech is unavailable in this browser.";
+      setTimeout(startVoiceRecording, 700);
+    }
     return;
   }
 
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   const containsUrduScript = /[\u0600-\u06FF]/u.test(text);
-  const containsArabicScript = /[\u0600-\u06FF]/u.test(text);
   utterance.lang = containsUrduScript ? "ur-PK" : (navigator.language || "en-US");
   utterance.rate = 1;
   utterance.pitch = 1;
 
   const voices = window.speechSynthesis.getVoices();
-  const preferredPrefix = containsArabicScript ? "ur" : (utterance.lang.split("-")[0] || "en");
+  const preferredPrefix = containsUrduScript ? "ur" : (utterance.lang.split("-")[0] || "en");
   const preferredVoice = voices.find((voice) => voice.lang.toLowerCase().startsWith(preferredPrefix));
   if (preferredVoice) utterance.voice = preferredVoice;
 
+  isSpeaking = true;
   utterance.onstart = () => {
-    isSpeaking = true;
     if (voiceModeActive) voiceStatus.textContent = "Nova AI is speaking…";
   };
   utterance.onend = () => {
     isSpeaking = false;
-    if (resumeListening && voiceModeActive) {
-      voiceStatus.textContent = "Listening… speak when you are ready.";
-      voiceRestartTimer = setTimeout(startVoiceListening, 450);
+    if (voiceModeActive) {
+      voiceStatus.textContent = "Listening again… speak when you are ready.";
+      setTimeout(startVoiceRecording, 600);
     }
   };
   utterance.onerror = () => {
     isSpeaking = false;
-    if (resumeListening && voiceModeActive) {
-      voiceStatus.textContent = "Voice playback is unavailable. Listening again…";
-      voiceRestartTimer = setTimeout(startVoiceListening, 700);
+    if (voiceModeActive) {
+      voiceStatus.textContent = "Voice playback was unavailable. You can still read the reply.";
+      setTimeout(startVoiceRecording, 900);
     }
   };
 
   window.speechSynthesis.speak(utterance);
 }
 
-function setupVoiceChat() {
-  if (!SpeechRecognitionAPI || !("speechSynthesis" in window)) {
-    voiceButton.disabled = true;
-    voiceButton.title = "Voice chat is not supported by this browser.";
-    voiceStatus.textContent = "Voice chat needs a browser with speech recognition and speech playback. Try the latest Google Chrome.";
+async function startVoiceMode() {
+  if (voiceModeActive) {
+    stopVoiceMode();
     return;
   }
 
-  recognition = new SpeechRecognitionAPI();
-  recognition.continuous = false;
-  recognition.interimResults = false;
-  recognition.maxAlternatives = 1;
-  recognition.lang = navigator.language || "en-US";
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined" ||
+      !("speechSynthesis" in window)) {
+    voiceButton.disabled = true;
+    voiceStatus.textContent = "Voice chat needs a modern browser with microphone recording and spoken playback. Try the latest Google Chrome.";
+    return;
+  }
 
-  recognition.onstart = () => {
-    recognitionRunning = true;
-    voiceStatus.textContent = "Listening… speak naturally. Nova will answer aloud.";
-  };
-
-  recognition.onresult = (event) => {
-    const result = event.results && event.results[event.results.length - 1];
-    const transcript = result && result[0] ? result[0].transcript.trim() : "";
-    if (!transcript) return;
-
-    input.value = transcript;
-    input.style.height = "auto";
-    input.style.height = Math.min(input.scrollHeight, 150) + "px";
-    voiceStatus.textContent = "You said: " + transcript;
-    sendMessage(transcript);
-  };
-
-  recognition.onerror = (event) => {
-    if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-      stopVoiceMode(false);
-      voiceStatus.textContent = "Microphone access was blocked. Allow microphone permission in your browser and try again.";
-      showToast("Please allow microphone access for Nova AI.");
-    } else if (event.error === "audio-capture") {
-      stopVoiceMode(false);
-      voiceStatus.textContent = "No microphone was found. Connect a microphone and try again.";
-      showToast("No microphone was found.");
-    } else if (event.error !== "no-speech" && event.error !== "aborted") {
-      voiceStatus.textContent = "Speech recognition had a problem. Try speaking again.";
-    }
-  };
-
-  recognition.onend = () => {
-    recognitionRunning = false;
-    if (voiceModeActive && !isSending && !isSpeaking) {
-      voiceRestartTimer = setTimeout(startVoiceListening, 500);
-    }
-  };
-
-  voiceButton.addEventListener("click", () => {
-    if (voiceModeActive) {
-      stopVoiceMode();
-      return;
-    }
+  try {
+    voiceStatus.textContent = "Allow microphone access in the browser prompt…";
+    voiceStream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true
+      }
+    });
     voiceModeActive = true;
     voiceButton.classList.add("active");
     voiceButton.setAttribute("aria-pressed", "true");
     voiceButtonLabel.textContent = "Stop voice";
-    voiceStatus.textContent = "Starting microphone… your browser may ask for permission.";
-    startVoiceListening();
-  });
+    voiceStatus.textContent = "Voice chat is on.";
+    startVoiceRecording();
+  } catch (error) {
+    voiceStream = null;
+    voiceStatus.textContent = "Microphone access was blocked or unavailable. Allow microphone permission and try again.";
+    showToast("Nova AI needs microphone permission for voice chat.");
+  }
+}
+
+function setupVoiceChat() {
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined" ||
+      !("speechSynthesis" in window)) {
+    voiceButton.disabled = true;
+    voiceButton.title = "Voice chat is not supported by this browser.";
+    voiceStatus.textContent = "Voice chat needs a modern browser with microphone recording and spoken playback. Try the latest Google Chrome.";
+    return;
+  }
+
+  voiceButton.addEventListener("click", startVoiceMode);
+  voiceSendButton.addEventListener("click", () => stopVoiceRecording(true));
 }
 
 function setStatus(element, text, state) {
@@ -351,42 +449,57 @@ function startNewConversation() {
   sidebar.classList.remove("open");
 }
 
-async function sendMessage(message) {
-  if (isSending || !message.trim()) return;
+async function sendMessage(message, audioPayload = null) {
+  if (isSending || (!message.trim() && !audioPayload)) return;
   if (!activeConversation) activeConversation = makeId();
 
   const conversationId = activeConversation;
-  addMessage("user", message.trim());
+  const displayMessage = audioPayload ? "🎙 Voice message" : message.trim();
+  const userRow = addMessage("user", displayMessage);
   input.value = "";
   input.style.height = "auto";
   isSending = true;
   sendButton.disabled = true;
+  voiceSendButton.disabled = true;
   const typingRow = addTyping();
 
   try {
+    const requestBody = {
+      clientKey,
+      conversationId,
+      message: audioPayload ? "" : message.trim()
+    };
+    if (audioPayload) Object.assign(requestBody, audioPayload);
+
     const result = await request("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        clientKey,
-        conversationId,
-        message: message.trim()
-      })
+      body: JSON.stringify(requestBody)
     });
+
     typingRow.remove();
+    if (audioPayload && result.transcript) {
+      const userBubble = userRow.querySelector(".message-bubble");
+      if (userBubble) userBubble.textContent = result.transcript;
+    }
     addMessage("assistant", result.answer);
-    if (voiceModeActive) speakText(result.answer, true);
+    if (voiceModeActive) speakText(result.answer);
     await loadHistory();
   } catch (error) {
     typingRow.remove();
     addMessage("assistant", "I couldn't complete that request.\n\n" + error.message);
     if (error.message.includes("GEMINI_API_KEY")) setStatus(aiStatus, "AI setup needed", "warn");
     if (error.message.toLowerCase().includes("database")) setStatus(dbStatus, "Database offline", "bad");
+    if (voiceModeActive) voiceStatus.textContent = error.message;
   } finally {
     isSending = false;
     sendButton.disabled = false;
+    voiceSendButton.disabled = false;
     input.focus();
     messageScroll.scrollTop = messageScroll.scrollHeight;
+    if (voiceModeActive && !isSpeaking && !voiceRecorder) {
+      setTimeout(startVoiceRecording, 900);
+    }
   }
 }
 
