@@ -612,3 +612,15 @@ $("#improve-image-prompt")?.addEventListener("click", () => {
 });
 $("#refresh-library")?.addEventListener("click", renderLibrary);
 renderLibrary();
+
+/* Opening splash: enter the existing workspace or jump to a section. */
+const launchScreen = document.getElementById("launch-screen");
+function enterBalochAI(page = "chat") {
+  if (!launchScreen) return;
+  launchScreen.classList.add("leaving");
+  window.setTimeout(() => { launchScreen.hidden = true; showPage(page); }, 430);
+}
+document.getElementById("launch-start")?.addEventListener("click", () => enterBalochAI("chat"));
+document.querySelectorAll("[data-splash-page]").forEach(button => {
+  button.addEventListener("click", () => enterBalochAI(button.dataset.splashPage));
+});
